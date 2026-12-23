@@ -17,6 +17,9 @@
     },
     {
       "path": "./apps/mobiles/client"
+    },
+    {
+      "path": "./apps/mobiles/pro"
     }
   ],
   "compilerOptions": {}
