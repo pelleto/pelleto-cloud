@@ -1,5 +1,5 @@
-import AgencyHeroSection from "@/components/ui/hero-01";
+import Landing from "@/components/landing/landing";
 
 export default function Index() {
-  return <AgencyHeroSection />;
+  return <Landing />;
 }

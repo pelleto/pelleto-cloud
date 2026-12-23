@@ -113,10 +113,12 @@
     color: var(--foreground);
     font-family: var(--font-sans);
   }
-  h1, h2, h3, .display {
+  /* Clean sans headings by default; opt in to the condensed poster look
+     only with .display (used for merch/brand, not the app UI). */
+  .display {
     font-family: var(--font-display);
     font-weight: 900;
     text-transform: uppercase;
-    line-height: 0.9;
+    line-height: 0.92;
   }
 }
