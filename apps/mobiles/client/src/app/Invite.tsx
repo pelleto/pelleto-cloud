@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { Clipboard, Platform, Share, StyleSheet, View } from 'react-native';
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import {
@@ -13,7 +13,7 @@ import {
 import { colors } from '../design/theme';
 
 const referralCode = 'THOMAS-4821';
-const referralLink = 'https://pelleto.ca/r/' + referralCode;
+export const referralLink = 'https://pelleto.ca/r/' + referralCode;
 const friends = [
   ['Alex Gagnon', 'Invité'],
   ['Félix Tremblay', 'Inscrit'],
@@ -52,16 +52,19 @@ function ShareLink({
   link,
   message,
   channels = false,
+  record,
 }: {
   link: string;
   message: string;
   channels?: boolean;
+  record?: () => void;
 }) {
   const [feedback, setFeedback] = useState('');
   async function copy() {
     try {
       if (Platform.OS === 'web') await navigator.clipboard.writeText(link);
       else Clipboard.setString(link);
+      record?.();
       setFeedback('Lien copié.');
     } catch {
       setFeedback('Sélectionne le lien ci-dessus pour le copier.');
@@ -71,9 +74,15 @@ function ShareLink({
     setFeedback('');
     const text = message + '\n' + link;
     try {
-      if (Platform.OS !== 'web') await Share.share({ message: text });
-      else if (navigator.share) await navigator.share({ text });
-      else await copy();
+      if (Platform.OS !== 'web') {
+        if (
+          (await Share.share({ message: text })).action === Share.sharedAction
+        )
+          record?.();
+      } else if (navigator.share) {
+        await navigator.share({ text });
+        record?.();
+      } else await copy();
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') return;
       setFeedback('Partage indisponible. Copie le lien pour l’envoyer.');
@@ -110,7 +119,15 @@ function ShareLink({
   );
 }
 
-export function Invite({ credits }: { credits: number }) {
+export function Invite({
+  credits,
+  count,
+  record,
+}: {
+  credits: number;
+  count: number;
+  record: () => void;
+}) {
   return (
     <>
       <Text variant="h1">Parrainage</Text>
@@ -140,11 +157,15 @@ export function Invite({ credits }: { credits: number }) {
         </Text>
         <ShareLink
           channels
+          record={record}
           link={referralLink}
           message="Profite de 10 % de rabais sur ton premier déneigement ou contrat avec Pelleto!"
         />
       </Card>
       <SectionHeader title="Tes invitations" />
+      {count > 0 && (
+        <Text variant="caption">Copies et partages du lien · {count}</Text>
+      )}
       <Card>
         {friends.map(([name, status]) => (
           <View key={name} style={styles.row}>

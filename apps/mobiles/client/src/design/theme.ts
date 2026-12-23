@@ -1,4 +1,4 @@
-import { Platform, TextStyle } from 'react-native';
+﻿import { Platform, TextStyle } from 'react-native';
 export const colors = {
   cobalt: '#1F3FD6',
   nuit: '#10206E',
@@ -8,7 +8,7 @@ export const colors = {
   frost: '#E8EEFF',
   snow: '#F7F9FF',
   ink: '#10206E',
-  muted: '#64748B',
+  muted: '#526481',
   white: '#FFFFFF',
   border: '#E6EAF5',
   success: '#10B981',

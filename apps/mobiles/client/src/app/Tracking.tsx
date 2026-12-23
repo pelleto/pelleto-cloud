@@ -1,116 +1,171 @@
-import React, { useState } from 'react';
-import { Modal, ScrollView, Share, StyleSheet, View } from 'react-native';
-import Svg, { Circle, G, Path, Rect, Text as MapLabel } from 'react-native-svg';
+﻿import React, { useState } from 'react';
+import {
+  Modal,
+  Platform,
+  ScrollView,
+  Share,
+  StyleSheet,
+  View,
+} from 'react-native';
+import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import { Avatar, Badge, Button, Card, Text } from '../components';
 import { colors as c, radius, spacing } from '../design/theme';
 
-export type Visit = {
-  address: string;
-  company: string;
-  price: number;
-  credit: number;
-  stamp: string;
-};
-
-const milestones = ['En route', 'Sur place', 'Terminé'];
+import { Job, Visit, dispatch, drivers } from '../lib/dispatch';
+import { Fade, Timeline, Skeleton, Spinner } from '../components/Feedback';
+import { MapView } from '../components/MapView';
+import { Breakdown } from './Order';
+import { Winter } from '../components/Art';
 const caption =
   'Mon entrée est dégagée grâce à Pelleto ! Voici mon lien de parrainage pour ton premier déneigement.';
-const referralLink = 'https://pelleto.ca/r/THOMAS-4821';
-
-type TrackingProps = Pick<Visit, 'company' | 'address'> & {
-  stage: number;
-  onAdvance: () => void;
-  stamp?: string;
-};
+import { referralLink } from './Invite';
 
 export function Tracking({
-  address,
-  company,
-  stage,
+  job,
+  now,
   onAdvance,
-  stamp,
-}: TrackingProps) {
+  receipt,
+  again,
+  record,
+}: {
+  job: Job;
+  now: number;
+  onAdvance: () => void;
+  receipt?: Visit;
+  again: () => void;
+  record: () => void;
+}) {
   const [sharing, setSharing] = useState(false);
-  const done = stage === 2;
+  const { stage, eta, progress } = dispatch(job, now);
+  const driver = drivers[job.driver];
+  if (receipt)
+    return (
+      <Fade>
+        <Text variant="h1">Entrée dégagée!</Text>
+        <Proof stamp={receipt.stamp} address={receipt.address} />
+        <Card>
+          <Receipt visit={receipt} />
+        </Card>
+        <Text variant="title">Partage le résultat avec tes proches</Text>
+        <Button
+          title="Partager avec mon lien"
+          onPress={() => setSharing(true)}
+        />
+        <Button
+          variant="secondary"
+          title="Déneiger à nouveau"
+          onPress={again}
+        />
+        {sharing && (
+          <VisitSheet
+            record={record}
+            visit={receipt}
+            close={() => setSharing(false)}
+          />
+        )}
+      </Fade>
+    );
+  if (stage === -2)
+    return (
+      <Fade>
+        <Winter />
+        <Spinner />
+        <Text variant="h2">On cherche une équipe près de {job.sector}…</Text>
+        <Card>
+          <Badge label={job.plan ? 'Contrat signé' : 'Demande confirmée'} />
+          <Text variant="label">{job.address}</Text>
+          <Skeleton />
+        </Card>
+        <Button
+          variant="ghost"
+          title="Simuler l’attribution"
+          onPress={onAdvance}
+        />
+      </Fade>
+    );
   return (
-    <>
+    <Fade key={stage < 0 ? 'match' : 'route'}>
       <View style={styles.row}>
         <Text variant="h1" style={styles.flex}>
-          Suivi en direct
+          {stage < 0 ? 'Équipe trouvée!' : 'Suivi en direct'}
         </Text>
-        <Badge label={milestones[stage]} />
+        {stage >= 0 && (
+          <Badge
+            label={eta ? eta + ' min' : stage === 2 ? 'En cours' : 'Sur place'}
+          />
+        )}
       </View>
-      <View>
-        <RouteMap stage={stage} />
-        <View style={styles.eta}>
-          <Text variant="h2">{['12 min', '5 min', 'Terminé'][stage]}</Text>
-          <Text variant="caption" color={c.muted}>
-            {['avant l’arrivée', 'avant la fin', 'entrée dégagée'][stage]}
-          </Text>
-        </View>
-      </View>
+      {stage >= 0 && <MapView sector={job.sector} progress={progress} />}
       <Card>
         <View style={styles.row}>
-          <Avatar name="Marc Lavoie" />
+          <Avatar name={driver.name} />
           <View style={styles.flex}>
-            <Text variant="title">Marc Lavoie</Text>
-            <Text variant="caption" color={c.muted}>
-              {company}
+            <Text variant="title">
+              {driver.name} · ★ {driver.rating}
+            </Text>
+            <Text variant="caption">{job.company}</Text>
+            <Text color={c.muted} variant="caption">
+              {driver.truck} ·{' '}
+              {eta
+                ? Math.max(0.1, 3.6 * (1 - progress))
+                    .toFixed(1)
+                    .replace('.', ',') + ' km'
+                : 'À destination'}
             </Text>
           </View>
         </View>
         <View style={styles.rule} />
-        <Text variant="label">{address}</Text>
-        <View style={styles.progress}>
-          {milestones.map((name, i) => (
-            <View style={styles.step} key={name}>
-              <View
-                style={[
-                  styles.track,
-                  {
-                    backgroundColor:
-                      i > stage
-                        ? c.border
-                        : i < stage || done
-                          ? c.success
-                          : c.cobalt,
-                  },
-                ]}
-              />
-              <Text variant="caption" color={i === stage ? c.cobalt : c.muted}>
-                {name}
-              </Text>
-            </View>
-          ))}
-        </View>
+        <Text variant="label">{job.address}</Text>
+        {stage < 0 ? (
+          <Text variant="h2" color={c.cobalt}>
+            Arrivée dans {eta} min
+          </Text>
+        ) : (
+          <Timeline stage={stage} />
+        )}
       </Card>
       <Button
-        variant={done ? 'primary' : 'secondary'}
+        variant="secondary"
         title={
-          ['Simuler l’arrivée', 'Simuler la fin du passage', 'Voir la preuve'][
-            stage
-          ]
+          [
+            'Suivre le camion',
+            'Simuler l’arrivée',
+            'Commencer le déneigement',
+            'Simuler la fin du passage',
+          ][stage + 1]
         }
-        onPress={() => {
-          if (stage >= 1) setSharing(true);
-          if (!done) onAdvance();
-        }}
+        onPress={onAdvance}
       />
       <Text variant="caption" color={c.muted}>
-        Carte et heures d’arrivée simulées.
+        Simulation accélérée · Le suivi avance automatiquement.
       </Text>
-      {sharing && (
-        <VisitSheet
-          stamp={stamp ?? 'Aujourd’hui'}
-          close={() => setSharing(false)}
-        />
-      )}
+    </Fade>
+  );
+}
+function Receipt({ visit }: { visit: Visit }) {
+  return (
+    <>
+      <Text variant="h2">Reçu de paiement</Text>
+      <Badge label={'Réf. ' + visit.id} />
+      <View>
+        <Text variant="title">{visit.company}</Text>
+        <Text>
+          {visit.plan ? 'Forfait ' + visit.plan : 'Déneigement ponctuel'}
+        </Text>
+        <Text>{visit.address}, Montréal</Text>
+        <Text variant="caption" color={c.muted}>
+          {visit.stamp}
+        </Text>
+      </View>
+      <Breakdown price={visit.price} credit={visit.credit} receipt />
+      <Text variant="caption">Visa •••• 4242 · Paiement simulé</Text>
+      <Timeline stage={3} />
     </>
   );
 }
-
 const previous: Visit[] = [
   {
+    id: 'PL-261219',
     stamp: '19 déc. 2026 · 07 h 24',
     address: '142 Rue Saint-Denis',
     company: 'Déneigement Boréal',
@@ -118,15 +173,22 @@ const previous: Visit[] = [
     credit: 0,
   },
   {
+    id: 'PL-261208',
     stamp: '8 déc. 2026 · 06 h 51',
     address: '142 Rue Saint-Denis',
-    company: 'Neige Laurentienne',
+    company: 'Équipe Nordik',
     price: 52,
     credit: 10,
   },
 ];
 
-export function History({ visits }: { visits: Visit[] }) {
+export function History({
+  visits,
+  record,
+}: {
+  visits: Visit[];
+  record: () => void;
+}) {
   const [selected, setSelected] = useState<{
     visit: Visit;
     receipt: boolean;
@@ -134,9 +196,9 @@ export function History({ visits }: { visits: Visit[] }) {
   return (
     <>
       <Text variant="h1">Historique</Text>
-      {[...visits, ...previous].map((visit, i) => (
-        <Card key={i}>
-          <Proof stamp={visit.stamp} />
+      {[...visits, ...previous].map((visit) => (
+        <Card key={visit.id}>
+          <Proof stamp={visit.stamp} address={visit.address} />
           <View>
             <Text variant="title">{visit.company}</Text>
             <Text variant="caption" color={c.muted}>
@@ -162,7 +224,8 @@ export function History({ visits }: { visits: Visit[] }) {
       ))}
       {selected && (
         <VisitSheet
-          stamp={selected.visit.stamp}
+          record={record}
+          visit={selected.visit}
           receipt={selected.receipt ? selected.visit : undefined}
           close={() => setSelected(undefined)}
         />
@@ -172,19 +235,27 @@ export function History({ visits }: { visits: Visit[] }) {
 }
 
 function VisitSheet({
-  stamp,
+  record,
+  visit,
   receipt,
   close,
 }: {
-  stamp: string;
+  visit: Visit;
   receipt?: Visit;
   close: () => void;
+  record: () => void;
 }) {
   const [fallback, setFallback] = useState(false);
   const message = `${caption}\n${referralLink}`;
   const share = async () => {
     try {
-      await Share.share({ message });
+      if (Platform.OS === 'web') {
+        if (navigator.share) {
+          await navigator.share({ text: message });
+          record();
+        } else setFallback(true);
+      } else if ((await Share.share({ message })).action === Share.sharedAction)
+        record();
     } catch (error) {
       if (!(error instanceof Error && error.name === 'AbortError'))
         setFallback(true);
@@ -198,36 +269,11 @@ function VisitSheet({
           contentContainerStyle={styles.sheetContent}
         >
           {receipt ? (
-            <>
-              <Text variant="h2">Reçu de paiement</Text>
-              <Badge label="Paiement simulé" />
-              <View>
-                <Text variant="title">{receipt.company}</Text>
-                <Text>{receipt.address}</Text>
-                <Text variant="caption" color={c.muted}>
-                  {stamp}
-                </Text>
-              </View>
-              <View style={styles.rule} />
-              <View style={styles.row}>
-                <Text style={styles.flex}>Service de déneigement</Text>
-                <Text>{receipt.price} $</Text>
-              </View>
-              <View style={styles.row}>
-                <Text style={styles.flex}>Crédit appliqué</Text>
-                <Text>−{receipt.credit} $</Text>
-              </View>
-              <View style={styles.row}>
-                <Text variant="title" style={styles.flex}>
-                  Total payé
-                </Text>
-                <Text variant="title">{receipt.price - receipt.credit} $</Text>
-              </View>
-            </>
+            <Receipt visit={receipt} />
           ) : (
             <>
               <Text variant="h2">Ton entrée est prête !</Text>
-              <Proof stamp={stamp} />
+              <Proof stamp={visit.stamp} address={visit.address} />
               <Text>{caption}</Text>
               <Text variant="caption" color={c.muted}>
                 Seuls le message et ton lien seront partagés. Ton adresse et la
@@ -250,113 +296,12 @@ function VisitSheet({
     </Modal>
   );
 }
-function RouteMap({ stage }: { stage: number }) {
-  const arrived = stage > 0;
-  return (
-    <View
-      style={styles.map}
-      accessible
-      accessibilityLabel={
-        arrived ? 'Camion à destination' : 'Camion en route vers la maison'
-      }
-    >
-      <Svg
-        width="100%"
-        height="100%"
-        viewBox="0 0 352 252"
-        preserveAspectRatio="xMidYMid slice"
-      >
-        <Rect width={352} height={252} fill="#E3EAF8" />
-        <G transform="rotate(-18 176 126)">
-          <Rect x={7} y={32} width={76} height={62} rx={8} fill="#C0E5D6" />
-          <Rect x={261} y={161} width={82} height={61} rx={8} fill="#C0E5D6" />
-          {[-18, 45, 117, 197, 277, 357].map((x) => (
-            <Path
-              key={x}
-              d={`M${x} -60v390`}
-              stroke="#F7F9FF"
-              strokeWidth={4}
-            />
-          ))}
-          {[0, 84, 156, 236, 316, 396].map((x) => (
-            <Path
-              key={x}
-              d={`M${x} -60v390`}
-              stroke="white"
-              strokeWidth={x === 156 ? 14 : 8}
-            />
-          ))}
-          {[-32, 30, 96, 158, 224, 288].map((y) => (
-            <Path
-              key={y}
-              d={`M-50 ${y}h460`}
-              stroke="white"
-              strokeWidth={y === 158 ? 14 : 8}
-            />
-          ))}
-          <MapLabel x={-4} y={126} fontSize={10} fill="#7486A7">
-            Rue Berri
-          </MapLabel>
-          <MapLabel x={178} y={185} fontSize={10} fill="#7486A7">
-            Rue Saint-Denis
-          </MapLabel>
-          <MapLabel x={96} y={11} fontSize={10} fill="#7486A7">
-            Av. du Mont-Royal
-          </MapLabel>
-          <Path
-            d="M54 158H149Q156 158 156 151V103Q156 96 163 96H283"
-            fill="none"
-            stroke={arrived ? c.success : c.cobalt}
-            strokeWidth={5}
-            strokeLinecap="round"
-          />
-          <Circle
-            cx={54}
-            cy={158}
-            r={6}
-            fill={c.nuit}
-            stroke="white"
-            strokeWidth={3}
-          />
-        </G>
-        <G transform="translate(268 64)">
-          <Path
-            d="M0 0C-6 -8 -19 -17 -19 -29A19 19 0 1 1 19 -29C19 -17 6 -8 0 0Z"
-            fill={c.plough}
-            stroke="white"
-            strokeWidth={3}
-          />
-          <Path d="M-9 -29L0 -37L9 -29V-21H3V-27H-3V-21H-9Z" fill="white" />
-        </G>
-        <G transform={arrived ? 'translate(239 74)' : 'translate(99 185)'}>
-          <Circle r={35} fill={c.cobalt} opacity={0.12} />
-          <Circle r={24} fill={c.cobalt} stroke="white" strokeWidth={3} />
-          <Path d="M-15 -5H-5V-10H5L11 0V6H-15Z" fill="white" />
-          <Path d="M-2 -7H3L7 0H-2Z" fill={c.window} />
-          <Path d="M12 0L17 8H10Z" fill={c.plough} />
-          {[-9, 5].map((x) => (
-            <Circle
-              key={x}
-              cx={x}
-              cy={6}
-              r={4}
-              fill={c.nuit}
-              stroke="white"
-              strokeWidth={1.5}
-            />
-          ))}
-        </G>
-      </Svg>
-    </View>
-  );
-}
-
-function Proof({ stamp }: { stamp: string }) {
+function Proof({ stamp, address }: { stamp: string; address: string }) {
   return (
     <View
       style={styles.proof}
       accessible
-      accessibilityLabel={`Illustration d’une entrée déneigée, ${stamp}`}
+      accessibilityLabel={`Illustration d’une entrée déneigée, ${address}, ${stamp}`}
     >
       <Svg
         width="100%"
@@ -424,7 +369,7 @@ function Proof({ stamp }: { stamp: string }) {
       </Svg>
       <View style={styles.watermark}>
         <Text variant="label" style={{ color: c.white }}>
-          Déneigé par Pelleto
+          {address}
         </Text>
         <Text variant="caption" style={{ color: c.white }}>
           {stamp}
@@ -438,25 +383,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   flex: { flex: 1 },
   rule: { height: 1, backgroundColor: c.border },
-  map: {
-    borderRadius: radius.card,
-    overflow: 'hidden',
-    width: '100%',
-    aspectRatio: 352 / 252,
-    backgroundColor: c.frost,
-  },
-  eta: {
-    position: 'absolute',
-    top: spacing.md,
-    left: spacing.md,
-    backgroundColor: c.white,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.small,
-  },
-  progress: { flexDirection: 'row', gap: spacing.xs },
-  step: { flex: 1, gap: spacing.sm, alignItems: 'center' },
-  track: { height: 5, borderRadius: radius.pill, width: '100%' },
   proof: {
     overflow: 'hidden',
     width: '100%',
@@ -467,6 +393,7 @@ const styles = StyleSheet.create({
   watermark: {
     position: 'absolute',
     bottom: spacing.sm,
+    right: spacing.sm,
     left: spacing.sm,
     borderRadius: radius.small,
     backgroundColor: 'rgba(16,32,110,0.88)',

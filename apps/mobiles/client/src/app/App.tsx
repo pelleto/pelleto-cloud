@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import {
   BackHandler,
   Platform,
@@ -21,16 +21,31 @@ import {
 import { Icon, Winter } from '../components/Art';
 import { colors as c } from '../design/theme';
 import { Order, OrderStep } from './Order';
-import { Tracking, History, Visit } from './Tracking';
+import { Tracking, History } from './Tracking';
 import { Gift, Invite, Campaign, CAMPAIGN_ENABLED } from './Invite';
 
+import { Home } from './Home';
+import { Fade, Toast } from '../components/Feedback';
+import {
+  Account,
+  Job,
+  dispatch,
+  settle,
+  initial,
+  drivers,
+} from '../lib/dispatch';
+import { readDemo, writeDemo } from '../lib/storage';
 const tabs = ['Accueil', 'Suivi', 'Historique', 'Profil'] as const;
 type Tab = (typeof tabs)[number];
-type Flow =
-  OrderStep | 'address' | 'gift' | 'invite' | 'campaign' | 'confirmed';
-type Page = { name: Flow; company?: string };
-type Job = Omit<Visit, 'stamp'> & { stage: number; season: boolean };
-const statuses = ['En route', 'Sur place', 'Terminé'];
+export type Flow =
+  | OrderStep
+  | 'address'
+  | 'gift'
+  | 'invite'
+  | 'campaign'
+  | 'notifications'
+  | 'reset';
+type Page = { name: Flow; company?: string; plan?: string; draft?: string };
 function sectorOf(street: string) {
   if (/beaubien|masson|rosemont/i.test(street)) return 'Rosemont';
   if (/wellington|verdun/i.test(street)) return 'Verdun';
@@ -107,144 +122,70 @@ function Address({
   );
 }
 
-function Home({
-  address,
-  job,
-  open,
-  tab,
-}: {
-  address: string;
-  job?: Job;
-  open: (name: Flow) => void;
-  tab: (name: Tab) => void;
-}) {
-  const active = job && job.stage < 2;
-  return (
-    <>
-      <View style={styles.between}>
-        <Brand />
-        <Pressable
-          accessibilityLabel="Ouvrir le profil"
-          onPress={() => tab('Profil')}
-        >
-          <Avatar name="Thomas Roy" />
-        </Pressable>
-      </View>
-      <View style={{ gap: 6 }}>
-        <Text variant="h1">Bonjour Thomas!</Text>
-        <Pressable style={styles.line} onPress={() => open('address')}>
-          <Icon name="Suivi" size={18} />
-          <Text color={c.muted} variant="label" style={{ flexShrink: 1 }}>
-            {address} · Montréal
-          </Text>
-          <Text color={c.cobalt}>⌄</Text>
-        </Pressable>
-      </View>
-      {active && (
-        <Card onPress={() => tab('Suivi')}>
-          <View style={styles.between}>
-            <Badge label={statuses[job.stage]} />
-            <Icon name="arrow" />
-          </View>
-          <Text variant="title">
-            {job.stage === 0
-              ? 'Marc arrive dans 12 min'
-              : 'Marc déneige votre entrée'}
-          </Text>
-          <Text variant="caption">
-            {job.address} · {job.company}
-          </Text>
-        </Card>
-      )}
-      <Card
-        style={{ backgroundColor: c.cobalt }}
-        onPress={() => open('estimate')}
-      >
-        <View style={styles.between}>
-          <Icon name="flake" size={34} color="white" />
-          <Icon name="arrow" color="white" />
-        </View>
-        <View style={{ gap: 4 }}>
-          <Text variant="h2" color="white">
-            Déneiger maintenant
-          </Text>
-          <Text color={c.frost}>Un seul passage · 49 $ sans contrat</Text>
-        </View>
-      </Card>
-      <Card onPress={() => open('partners')}>
-        <View style={styles.between}>
-          <Badge label="Pour la saison" />
-          <Icon name="arrow" />
-        </View>
-        <View style={{ gap: 4 }}>
-          <Text variant="h2">Trouver une entreprise</Text>
-          <Text color={c.muted}>Comparez les équipes de votre secteur.</Text>
-        </View>
-      </Card>
-      <Pressable
-        style={[
-          styles.line,
-          { padding: 15, backgroundColor: c.frost, borderRadius: 16 },
-        ]}
-        onPress={() => open('invite')}
-      >
-        <Icon name="gift" />
-        <Text style={{ flex: 1 }} variant="label" color={c.cobalt}>
-          Partage ton lien, gagne des crédits
-        </Text>
-        <Icon name="arrow" size={19} />
-      </Pressable>
-      {CAMPAIGN_ENABLED && (
-        <Card onPress={() => open('campaign')}>
-          <Text variant="title">
-            Loterie hivernale · Participation gratuite
-          </Text>
-        </Card>
-      )}
-      <Button
-        variant="ghost"
-        title="Offrir un déneigement"
-        onPress={() => open('gift')}
-      />
-    </>
-  );
-}
-function timestamp() {
-  const date = new Date();
-  return (
-    date.toLocaleDateString('fr-CA', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    }) +
-    ' · ' +
-    date.getHours() +
-    ' h ' +
-    String(date.getMinutes()).padStart(2, '0')
-  );
-}
-
 export function App() {
-  const [ready, setReady] = useState(false);
-  const [address, setAddress] = useState('142 Rue Saint-Denis');
+  const [account, setAccount] = useState(() =>
+    settle(readDemo(initial), Date.now()),
+  );
+  const { address, ready, credits, job, visits, alerts } = account;
+  const [now, setNow] = useState(Date.now);
   const [tab, setTab] = useState<Tab>('Accueil');
   const [stack, setStack] = useState<Page[]>([]);
-  const [credits, setCredits] = useState(25);
-  const [jobs, setJobs] = useState<Job[]>([]);
-  const [visits, setVisits] = useState<Visit[]>([]);
-  const [alerts, setAlerts] = useState([true, true]);
+  const [toast, show] = useState('');
   const page = stack[stack.length - 1];
-  const job = jobs[0];
-  const go = (name: Tab) => {
+  const completed = job && visits[0]?.id === job.id ? visits[0] : undefined;
+  const live = job && !completed ? dispatch(job, now) : undefined;
+  const lastStage = useRef(completed ? 3 : live?.stage);
+  function recordReferral() {
+    setAccount((old) => ({ ...old, referrals: old.referrals + 1 }));
+  }
+  function patch(changes: Partial<Account>) {
+    setAccount((old) => ({ ...old, ...changes }));
+  }
+  useEffect(() => {
+    writeDemo(account.ready ? account : null);
+  }, [account]);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => show(''), 2300);
+    return () => clearTimeout(t);
+  }, [toast]);
+  useEffect(() => {
+    if (!job || completed) return;
+    function tick() {
+      const time = Date.now();
+      setNow(time);
+      setAccount((old) => settle(old, time));
+    }
+    tick();
+    const t = setInterval(tick, 500);
+    return () => clearInterval(t);
+  }, [job, completed]);
+  useEffect(() => {
+    const stage = completed ? 3 : live?.stage;
+    if (stage === lastStage.current) return;
+    lastStage.current = stage;
+    if (completed && alerts[1]) show('Passage terminé · Reçu disponible');
+    else if (live?.stage === 1 && alerts[0]) {
+      show('Ton équipe est sur place');
+      patch({ unread: true });
+    }
+  }, [live?.stage, completed, alerts]);
+  function go(name: Tab) {
     setStack([]);
     setTab(name);
-  };
-  const open = (name: Flow, company?: string) =>
-    setStack((prev) => [...prev, { name, company }]);
-  const back = () => {
-    if (page?.name === 'confirmed') go('Accueil');
-    else setStack((prev) => prev.slice(0, -1));
-  };
+  }
+  function open(name: Flow, company?: string, plan?: string) {
+    if (name === 'detail') patch({ selected: company });
+    if (live && (name === 'estimate' || name === 'contract')) {
+      go('Suivi');
+      show('Un passage est déjà en cours');
+      return;
+    }
+    setStack((prev) => [...prev, { name, company, plan }]);
+  }
+  function back() {
+    setStack((prev) => prev.slice(0, -1));
+  }
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -255,34 +196,46 @@ export function App() {
     });
     return () => listener.remove();
   });
-  function confirm(total: number, applied: number) {
-    const nextJob = {
+
+  function confirm(total: number, applied: number, plan?: string) {
+    const start = Date.now();
+    const next: Job = {
       address,
+      sector: sectorOf(address),
       company: page.company || 'Déneigement Boréal',
-      price: total + applied,
+      price: Math.round((total + applied) * 100) / 100,
       credit: applied,
-      stage: 0,
-      season: !!page.company,
+      plan,
+      start,
+      id: 'PL-' + start.toString(36).toUpperCase(),
+      driver: visits.length % drivers.length,
     };
-    // A second demo order waits behind the current dispatch.
-    setJobs((prev) => [...prev.filter((item) => item.stage < 2), nextJob]);
-    setCredits(credits - applied);
-    setStack([{ name: 'confirmed', company: page.company }]);
+    setNow(start);
+    patch({
+      job: next,
+      credits: credits - applied,
+      contract: plan ? next : account.contract,
+    });
+    go('Suivi');
+    show('Paiement simulé confirmé');
   }
   function advance() {
-    if (job.stage === 1)
-      setVisits((prev) => [{ ...job, stamp: timestamp() }, ...prev]);
-    setJobs((prev) => [{ ...job, stage: job.stage + 1 }, ...prev.slice(1)]);
+    if (!job || !live) return;
+    const time = Date.now();
+    setAccount((old) =>
+      settle({ ...old, job: { ...job, start: time - live.nextElapsed } }, time),
+    );
+    setNow(time);
   }
   function content() {
     if (!ready || page?.name === 'address')
       return (
         <Address
-          address={address}
+          address={page?.draft ?? address}
           first={!ready}
           save={(value) => {
-            setAddress(value);
-            setReady(true);
+            patch({ address: value, ready: true });
+            show('Adresse enregistrée');
             back();
           }}
         />
@@ -290,41 +243,59 @@ export function App() {
     if (page) {
       switch (page.name) {
         case 'invite':
-          return <Invite credits={credits} />;
+          return (
+            <Invite
+              credits={credits}
+              count={account.referrals}
+              record={recordReferral}
+            />
+          );
         case 'gift':
           return <Gift done={() => go('Accueil')} />;
         case 'campaign':
           return CAMPAIGN_ENABLED ? <Campaign /> : null;
-        case 'confirmed': {
-          const order = jobs[jobs.length - 1];
+        case 'notifications':
           return (
             <>
-              <Winter />
-              <Badge label="Paiement simulé" />
-              <Text variant="h1">
-                {order.season ? 'Contrat signé!' : 'Demande confirmée!'}
-              </Text>
-              <Text>
-                {order.company} · {order.address}
-              </Text>
-              <Text color={c.muted}>
-                {order.price - order.credit} $ payés avec Visa •••• 4242.{' '}
-                {jobs.length > 1
-                  ? 'Votre passage est en file d’attente.'
-                  : 'Marc Lavoie se dirige vers votre entrée.'}
-              </Text>
-              <Button
-                title="Suivre le déneigement"
-                onPress={() => go('Suivi')}
-              />
+              <Text variant="h1">Notifications</Text>
+              {job && (
+                <Card onPress={() => go('Suivi')}>
+                  <Badge label={live?.live || 'Terminé'} />
+                  <Text variant="title">{job.address}</Text>
+                  <Text>{job.company} · Voir le suivi →</Text>
+                </Card>
+              )}
+              <Card onPress={() => open('invite')}>
+                <Text variant="title">Invite un voisin</Text>
+                <Text>Gagne 10 $ de crédit après son premier paiement.</Text>
+              </Card>
             </>
           );
-        }
+        case 'reset':
+          return (
+            <>
+              <Text variant="h1">Réinitialiser la démo?</Text>
+              <Text>
+                Ton adresse, tes contrats et tes passages seront effacés. Les
+                exemples et le crédit de départ seront rétablis.
+              </Text>
+              <Button
+                title="Réinitialiser"
+                onPress={() => {
+                  setAccount(initial);
+                  go('Accueil');
+                  show('Démo réinitialisée');
+                }}
+              />
+              <Button variant="ghost" title="Annuler" onPress={back} />
+            </>
+          );
         default:
           return (
             <Order
               key={page.name}
               step={page.name}
+              plan={page.plan}
               address={address}
               sector={sectorOf(address)}
               company={page.company || ''}
@@ -340,35 +311,30 @@ export function App() {
       case 'Accueil':
         return (
           <Home
+            editAddress={(draft) => setStack([{ name: 'address', draft }])}
             address={address}
-            job={jobs.find((item) => item.stage < 2)}
+            sector={sectorOf(address)}
             open={open}
-            tab={go}
+            follow={() => go('Suivi')}
+            live={live?.live}
+            unread={account.unread}
+            notify={() => {
+              patch({ unread: false });
+              open('notifications');
+            }}
           />
         );
       case 'Suivi':
         return job ? (
-          <>
-            <Tracking
-              address={job.address}
-              company={job.company}
-              stage={job.stage}
-              onAdvance={advance}
-              stamp={visits[0]?.stamp}
-            />
-            {jobs.length > 1 && (
-              <Button
-                variant="secondary"
-                title={
-                  job.stage === 2
-                    ? 'Suivre le prochain passage'
-                    : 'Passage suivant en attente'
-                }
-                disabled={job.stage !== 2}
-                onPress={() => setJobs((prev) => prev.slice(1))}
-              />
-            )}
-          </>
+          <Tracking
+            record={recordReferral}
+            key={job.id}
+            job={job}
+            now={now}
+            onAdvance={advance}
+            receipt={completed}
+            again={() => open('estimate')}
+          />
         ) : (
           <>
             <Text variant="h1">Suivi</Text>
@@ -384,7 +350,7 @@ export function App() {
           </>
         );
       case 'Historique':
-        return <History visits={visits} />;
+        return <History record={recordReferral} visits={visits} />;
       case 'Profil':
         return (
           <>
@@ -425,19 +391,46 @@ export function App() {
                   title={label}
                   right={
                     <Switch
+                      hitSlop={10}
                       accessibilityLabel={label}
                       value={alerts[i]}
                       trackColor={{ true: c.cobalt }}
                       onValueChange={(value) =>
-                        setAlerts((old) =>
-                          old.map((v, index) => (i === index ? value : v)),
-                        )
+                        patch({
+                          alerts: alerts.map((v, index) =>
+                            i === index ? value : v,
+                          ),
+                        })
                       }
                     />
                   }
                 />
               ))}
             </Card>
+            {account.selected && (
+              <Card>
+                <ListRow
+                  title="Dernière entreprise consultée"
+                  subtitle={account.selected}
+                  onPress={() => open('detail', account.selected)}
+                />
+              </Card>
+            )}
+            {account.contract && (
+              <Card>
+                <Badge label={'Contrat · ' + account.contract.plan} />
+                <Text variant="title">{account.contract.company}</Text>
+                <Text>{account.contract.address}</Text>
+                <Text variant="caption">
+                  {account.contract.id} · Jusqu’au 15 avril 2027
+                </Text>
+              </Card>
+            )}
+            <Button
+              variant="ghost"
+              title="Réinitialiser la démo"
+              onPress={() => open('reset')}
+            />
           </>
         );
     }
@@ -452,12 +445,15 @@ export function App() {
         >
           <Icon name="back" size={20} />
           <Text variant="label" color={c.cobalt}>
-            {page.name === 'confirmed' ? 'Accueil' : 'Retour'}
+            Retour
           </Text>
         </Pressable>
       )}
       <ScrollView
-        key={page?.name || (!ready ? 'start' : tab)}
+        key={
+          page?.name ||
+          (!ready ? 'start' : tab === 'Suivi' && completed ? 'receipt' : tab)
+        }
         keyboardShouldPersistTaps="handled"
         style={{ flex: 1 }}
         contentContainerStyle={{
@@ -467,7 +463,7 @@ export function App() {
           gap: 18,
         }}
       >
-        {content()}
+        <Fade>{content()}</Fade>
       </ScrollView>
       {ready && !page && (
         <View style={styles.tabs}>
@@ -496,6 +492,7 @@ export function App() {
           })}
         </View>
       )}
+      {toast ? <Toast message={toast} /> : null}
     </Screen>
   );
 }
