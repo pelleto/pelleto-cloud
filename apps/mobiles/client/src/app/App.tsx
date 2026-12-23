@@ -1,722 +1,524 @@
-import React, { useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  SafeAreaView,
-  StyleSheet,
-  ScrollView,
+  BackHandler,
+  Platform,
+  Pressable,
   View,
-  Text,
-  StatusBar,
-  TouchableOpacity,
-  Linking,
+  ScrollView,
+  Switch,
+  StyleSheet,
 } from 'react-native';
-import Svg, { G, Path } from 'react-native-svg';
+import {
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  ListRow,
+  Screen,
+  Text,
+  TextField,
+} from '../components';
+import { Icon, Winter } from '../components/Art';
+import { colors as c } from '../design/theme';
+import { Order, OrderStep } from './Order';
+import { Tracking, History, Visit } from './Tracking';
+import { Gift, Invite, Campaign, CAMPAIGN_ENABLED } from './Invite';
 
-export const App = () => {
-  const [whatsNextYCoord, setWhatsNextYCoord] = useState<number>(0);
-  const scrollViewRef = useRef<null | ScrollView>(null);
+const tabs = ['Accueil', 'Suivi', 'Historique', 'Profil'] as const;
+type Tab = (typeof tabs)[number];
+type Flow =
+  OrderStep | 'address' | 'gift' | 'invite' | 'campaign' | 'confirmed';
+type Page = { name: Flow; company?: string };
+type Job = Omit<Visit, 'stamp'> & { stage: number; season: boolean };
+const statuses = ['En route', 'Sur place', 'Terminé'];
+function sectorOf(street: string) {
+  if (/beaubien|masson|rosemont/i.test(street)) return 'Rosemont';
+  if (/wellington|verdun/i.test(street)) return 'Verdun';
+  return 'Le Plateau-Mont-Royal';
+}
 
+function Brand() {
+  return (
+    <View style={styles.line}>
+      <View style={styles.mark}>
+        <Icon name="flake" color="white" size={26} />
+      </View>
+      <Text variant="h2" color={c.cobalt} style={{ letterSpacing: -1 }}>
+        Pelleto
+      </Text>
+    </View>
+  );
+}
+
+function Address({
+  address,
+  save,
+  first,
+}: {
+  address: string;
+  save: (value: string) => void;
+  first: boolean;
+}) {
+  const [value, setValue] = useState(address);
+  const valid = /^\d+[a-z]?\s+.{3,}$/i.test(value.trim());
   return (
     <>
-      <StatusBar barStyle="dark-content" />
-      <SafeAreaView
-        style={{
-          flex: 1,
-        }}
-      >
-        <ScrollView
-          ref={(ref) => {
-            scrollViewRef.current = ref;
-          }}
-          contentInsetAdjustmentBehavior="automatic"
-          style={styles.scrollView}
-        >
-          <View style={styles.section}>
-            <Text style={styles.textLg}>Hello there,</Text>
-            <Text
-              style={[styles.textXL, styles.appTitleText]}
-              testID="heading"
-              role="heading"
-            >
-              Welcome Client 👋
+      {first && (
+        <>
+          <Brand />
+          <Winter />
+        </>
+      )}
+      <View style={{ gap: 8 }}>
+        <Text variant="h1">Où faut-il déneiger?</Text>
+        <Text color={c.muted}>
+          On repère les équipes disponibles près de chez vous à Montréal.
+        </Text>
+      </View>
+      <TextField
+        label="Adresse de service"
+        autoComplete="street-address"
+        value={value}
+        onChangeText={setValue}
+        placeholder="142 Rue Saint-Denis"
+        returnKeyType="done"
+      />
+      {valid ? (
+        <View style={styles.line}>
+          <Icon name="Suivi" size={21} />
+          <View style={{ flex: 1 }}>
+            <Text variant="caption" color={c.muted}>
+              Secteur détecté
             </Text>
+            <Text variant="label">{sectorOf(value)}</Text>
           </View>
-          <View style={styles.section}>
-            <View style={styles.hero}>
-              <View style={styles.heroTitle}>
-                <Svg
-                  width={32}
-                  height={32}
-                  stroke="hsla(162, 47%, 50%, 1)"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <Path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"
-                  />
-                </Svg>
-                <Text style={[styles.textLg, styles.heroTitleText]}>
-                  You're up and running
-                </Text>
-              </View>
-              <TouchableOpacity
-                style={styles.whatsNextButton}
-                onPress={() => {
-                  scrollViewRef.current?.scrollTo({
-                    x: 0,
-                    y: whatsNextYCoord,
-                  });
-                }}
-              >
-                <Text style={[styles.textMd, styles.textCenter]}>
-                  What's next?
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-          <View style={styles.section}>
-            <View style={[styles.shadowBox]}>
-              <Text style={[styles.marginBottomMd, styles.textLg]}>
-                Learning materials
-              </Text>
-              <TouchableOpacity
-                style={[styles.listItem, styles.learning]}
-                onPress={() =>
-                  Linking.openURL(
-                    'https://nx.dev/getting-started/intro?utm_source=nx-project',
-                  )
-                }
-              >
-                <Svg
-                  width={24}
-                  height={24}
-                  stroke="#000000"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <Path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
-                  />
-                </Svg>
-                <View style={styles.listItemTextContainer}>
-                  <Text style={[styles.textMd]}>Documentation</Text>
-                  <Text style={[styles.text2XS, styles.textSubtle]}>
-                    Everything is in there
-                  </Text>
-                </View>
-                <Svg
-                  width={18}
-                  height={18}
-                  stroke="#000000"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <Path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M9 5l7 7-7 7"
-                  />
-                </Svg>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.listItem, styles.learning]}
-                onPress={() =>
-                  Linking.openURL('https://nx.dev/blog/?utm_source=nx-project')
-                }
-              >
-                <Svg
-                  width={24}
-                  height={24}
-                  stroke="#000000"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <Path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"
-                  />
-                </Svg>
-                <View style={styles.listItemTextContainer}>
-                  <Text style={[styles.textMd]}>Blog</Text>
-                  <Text style={[styles.text2XS, styles.textSubtle]}>
-                    Changelog, features & events
-                  </Text>
-                </View>
-                <Svg
-                  width={18}
-                  height={18}
-                  stroke="#000000"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <Path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M9 5l7 7-7 7"
-                  />
-                </Svg>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.listItem, styles.learning]}
-                onPress={() =>
-                  Linking.openURL(
-                    'https://www.youtube.com/@NxDevtools/videos?utm_source=nx-project',
-                  )
-                }
-              >
-                <Svg width={24} height={24} fill="#000000" viewBox="0 0 24 24">
-                  <Path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
-                </Svg>
-                <View style={styles.listItemTextContainer}>
-                  <Text style={[styles.textMd]}>Youtube channel</Text>
-                  <Text style={[styles.text2XS, styles.textSubtle]}>
-                    Nx Show, talks & tutorials
-                  </Text>
-                </View>
-                <Svg
-                  width={18}
-                  height={18}
-                  stroke="#000000"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <Path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M9 5l7 7-7 7"
-                  />
-                </Svg>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.listItem, styles.learning]}
-                onPress={() =>
-                  Linking.openURL(
-                    'https://nx.dev/recipes/react/react-native#react-native-with-nx',
-                  )
-                }
-              >
-                <Svg
-                  width={24}
-                  height={24}
-                  stroke="#000000"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <Path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"
-                  />
-                </Svg>
-                <View style={styles.listItemTextContainer}>
-                  <Text style={[styles.textMd]}>Interactive tutorials</Text>
-                  <Text style={[styles.text2XS, styles.textSubtle]}>
-                    Create an app, step by step
-                  </Text>
-                </View>
-                <Svg
-                  width={18}
-                  height={18}
-                  stroke="#000000"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <Path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M9 5l7 7-7 7"
-                  ></Path>
-                </Svg>
-              </TouchableOpacity>
-            </View>
-          </View>
-          <View style={styles.section}>
-            <TouchableOpacity
-              onPress={() =>
-                Linking.openURL('https://nx.dev/nx-cloud?utm_source=nx-project')
-              }
-            >
-              <View style={[styles.listItem, styles.shadowBox]}>
-                <Svg width={48} height={48} fill="#000000" viewBox="0 0 24 24">
-                  <Path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
-                </Svg>
-                <View style={styles.listItemTextContainer}>
-                  <Text
-                    style={[
-                      styles.textMd,
-                      styles.textBold,
-                      styles.marginBottomSm,
-                    ]}
-                  >
-                    Nx is open source
-                  </Text>
-                  <Text style={[styles.textXS, styles.textLight]}>
-                    Love Nx? Give us a star!
-                  </Text>
-                </View>
-              </View>
-            </TouchableOpacity>
-          </View>
-          <View style={[styles.section, styles.shadowBox]}>
-            <TouchableOpacity
-              onPress={() =>
-                Linking.openURL(
-                  'https://marketplace.visualstudio.com/items?itemName=nrwl.angular-console&utm_source=nx-project',
-                )
-              }
-            >
-              <View style={[styles.listItem, styles.learning]}>
-                <Svg
-                  width={48}
-                  height={48}
-                  fill="rgba(0, 122, 204, 1)"
-                  viewBox="0 0 24 24"
-                >
-                  <Path d="M23.15 2.587L18.21.21a1.494 1.494 0 0 0-1.705.29l-9.46 8.63-4.12-3.128a.999.999 0 0 0-1.276.057L.327 7.261A1 1 0 0 0 .326 8.74L3.899 12 .326 15.26a1 1 0 0 0 .001 1.479L1.65 17.94a.999.999 0 0 0 1.276.057l4.12-3.128 9.46 8.63a1.492 1.492 0 0 0 1.704.29l4.942-2.377A1.5 1.5 0 0 0 24 20.06V3.939a1.5 1.5 0 0 0-.85-1.352zm-5.146 14.861L10.826 12l7.178-5.448v10.896z" />
-                </Svg>
-                <View style={styles.listItemTextContainer}>
-                  <Text
-                    style={[
-                      styles.textMd,
-                      styles.textBold,
-                      styles.marginBottomSm,
-                    ]}
-                  >
-                    Install Nx Console for VSCode
-                  </Text>
-                  <Text style={[styles.textXS, styles.textLight]}>
-                    The official VSCode extension for Nx.
-                  </Text>
-                </View>
-              </View>
-            </TouchableOpacity>
-          </View>
-
-          <View style={[styles.section, styles.shadowBox]}>
-            <TouchableOpacity
-              onPress={() =>
-                Linking.openURL(
-                  'https://plugins.jetbrains.com/plugin/21060-nx-console',
-                )
-              }
-            >
-              <View style={[styles.listItem, styles.learning]}>
-                <Svg width={48} height={48} viewBox="20 20 60 60">
-                  <Path d="m22.5 22.5h60v60h-60z" />
-                  <G fill="#fff">
-                    <Path d="m29.03 71.25h22.5v3.75h-22.5z" />
-                    <Path d="m28.09 38 1.67-1.58a1.88 1.88 0 0 0 1.47.87c.64 0 1.06-.44 1.06-1.31v-5.98h2.58v6a3.48 3.48 0 0 1 -.87 2.6 3.56 3.56 0 0 1 -2.57.95 3.84 3.84 0 0 1 -3.34-1.55z" />
-                    <Path d="m36 30h7.53v2.19h-5v1.44h4.49v2h-4.42v1.49h5v2.21h-7.6z" />
-                    <Path d="m47.23 32.29h-2.8v-2.29h8.21v2.27h-2.81v7.1h-2.6z" />
-                    <Path d="m29.13 43.08h4.42a3.53 3.53 0 0 1 2.55.83 2.09 2.09 0 0 1 .6 1.53 2.16 2.16 0 0 1 -1.44 2.09 2.27 2.27 0 0 1 1.86 2.29c0 1.61-1.31 2.59-3.55 2.59h-4.44zm5 2.89c0-.52-.42-.8-1.18-.8h-1.29v1.64h1.24c.79 0 1.25-.26 1.25-.81zm-.9 2.66h-1.57v1.73h1.62c.8 0 1.24-.31 1.24-.86 0-.5-.4-.87-1.27-.87z" />
-                    <Path d="m38 43.08h4.1a4.19 4.19 0 0 1 3 1 2.93 2.93 0 0 1 .9 2.19 3 3 0 0 1 -1.93 2.89l2.24 3.27h-3l-1.88-2.84h-.87v2.84h-2.56zm4 4.5c.87 0 1.39-.43 1.39-1.11 0-.75-.54-1.12-1.4-1.12h-1.44v2.26z" />
-                    <Path d="m49.59 43h2.5l4 9.44h-2.79l-.67-1.69h-3.63l-.67 1.69h-2.71zm2.27 5.73-1-2.65-1.06 2.65z" />
-                    <Path d="m56.46 43.05h2.6v9.37h-2.6z" />
-                    <Path d="m60.06 43.05h2.42l3.37 5v-5h2.57v9.37h-2.26l-3.53-5.14v5.14h-2.57z" />
-                    <Path d="m68.86 51 1.45-1.73a4.84 4.84 0 0 0 3 1.13c.71 0 1.08-.24 1.08-.65 0-.4-.31-.6-1.59-.91-2-.46-3.53-1-3.53-2.93 0-1.74 1.37-3 3.62-3a5.89 5.89 0 0 1 3.86 1.25l-1.26 1.84a4.63 4.63 0 0 0 -2.62-.92c-.63 0-.94.25-.94.6 0 .42.32.61 1.63.91 2.14.46 3.44 1.16 3.44 2.91 0 1.91-1.51 3-3.79 3a6.58 6.58 0 0 1 -4.35-1.5z" />
-                  </G>
-                </Svg>
-                <View style={styles.listItemTextContainer}>
-                  <Text
-                    style={[
-                      styles.textMd,
-                      styles.textBold,
-                      styles.marginBottomSm,
-                    ]}
-                  >
-                    Install Nx Console for JetBrains
-                  </Text>
-                  <Text style={[styles.textXS, styles.textLight]}>
-                    Available for WebStorm, Intellij IDEA Ultimate and more!
-                  </Text>
-                </View>
-              </View>
-            </TouchableOpacity>
-          </View>
-          <View style={styles.section}>
-            <TouchableOpacity
-              onPress={() =>
-                Linking.openURL('https://nx.dev/nx-cloud?utm_source=nx-project')
-              }
-            >
-              <View style={styles.shadowBox}>
-                <View style={[styles.listItem, styles.learning]}>
-                  <Svg
-                    width={48}
-                    height={48}
-                    role="img"
-                    stroke="currentColor"
-                    fill="transparent"
-                    viewBox="0 0 24 24"
-                  >
-                    <Path
-                      strokeWidth="2"
-                      d="M23 3.75V6.5c-3.036 0-5.5 2.464-5.5 5.5s-2.464 5.5-5.5 5.5-5.5 2.464-5.5 5.5H3.75C2.232 23 1 21.768 1 20.25V3.75C1 2.232 2.232 1 3.75 1h16.5C21.768 1 23 2.232 23 3.75Z"
-                    />
-                    <Path
-                      strokeWidth="2"
-                      d="M23 6v14.1667C23 21.7307 21.7307 23 20.1667 23H6c0-3.128 2.53867-5.6667 5.6667-5.6667 3.128 0 5.6666-2.5386 5.6666-5.6666C17.3333 8.53867 19.872 6 23 6Z"
-                    />
-                  </Svg>
-                  <View style={styles.listItemTextContainer}>
-                    <Text
-                      style={[
-                        styles.textMd,
-                        styles.textBold,
-                        styles.marginBottomSm,
-                      ]}
-                    >
-                      Nx Cloud
-                    </Text>
-                    <Text style={[styles.textSm, styles.textLight]}>
-                      Enable faster CI & better DX
-                    </Text>
-                  </View>
-                </View>
-                <View style={styles.listItemTextContainer}>
-                  <Text style={[styles.textXS, styles.textLight]}>
-                    You can activate distributed tasks executions and caching by
-                    running:
-                  </Text>
-                </View>
-                <View style={styles.codeBlock}>
-                  <Text style={[styles.monospace]}>nx connect</Text>
-                </View>
-              </View>
-            </TouchableOpacity>
-          </View>
-
-          <View
-            style={styles.section}
-            onLayout={(event) => {
-              const layout = event.nativeEvent.layout;
-              setWhatsNextYCoord(layout.y);
-            }}
-          >
-            <View style={styles.shadowBox}>
-              <Text style={[styles.textLg, styles.marginBottomMd]}>
-                Next steps
-              </Text>
-              <Text
-                style={[styles.textSm, styles.textLight, styles.marginBottomMd]}
-              >
-                Here are some things you can do with Nx:
-              </Text>
-              <View style={styles.listItem}>
-                <Svg
-                  width={24}
-                  height={24}
-                  stroke="#000000"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <Path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-                  />
-                </Svg>
-                <View style={styles.listItemTextContainer}>
-                  <Text style={styles.textSm}>
-                    Build, test and lint your app
-                  </Text>
-                </View>
-              </View>
-              <View style={styles.codeBlock}>
-                <Text style={[styles.textXS, styles.monospace, styles.comment]}>
-                  # Build
-                </Text>
-                <Text
-                  style={[
-                    styles.textXS,
-                    styles.monospace,
-                    styles.marginBottomMd,
-                  ]}
-                >
-                  nx build Client
-                </Text>
-                <Text style={[styles.textXS, styles.monospace, styles.comment]}>
-                  # Test
-                </Text>
-                <Text
-                  style={[
-                    styles.textXS,
-                    styles.monospace,
-                    styles.marginBottomMd,
-                  ]}
-                >
-                  nx test Client
-                </Text>
-                <Text style={[styles.textXS, styles.monospace, styles.comment]}>
-                  # Lint
-                </Text>
-                <Text style={[styles.textXS, styles.monospace]}>
-                  nx lint Client
-                </Text>
-                <Text style={[styles.textXS, styles.monospace, styles.comment]}>
-                  # Run them together!
-                </Text>
-                <Text
-                  style={[
-                    styles.textXS,
-                    styles.monospace,
-                    styles.marginBottomMd,
-                  ]}
-                >
-                  nx run-many -p Client -t build test lint
-                </Text>
-              </View>
-
-              <View style={styles.listItem}>
-                <Svg
-                  width={24}
-                  height={24}
-                  stroke="#000000"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <Path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-                  />
-                </Svg>
-                <View style={styles.listItemTextContainer}>
-                  <Text style={styles.textSm}>View project details</Text>
-                </View>
-              </View>
-              <View style={[styles.codeBlock, styles.marginBottomLg]}>
-                <Text style={[styles.textXS, styles.monospace]}>
-                  nx show project Client
-                </Text>
-              </View>
-              <View style={styles.listItem}>
-                <Svg
-                  width={24}
-                  height={24}
-                  stroke="#000000"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <Path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-                  />
-                </Svg>
-                <View style={styles.listItemTextContainer}>
-                  <Text style={styles.textSm}>
-                    View interactive project graph
-                  </Text>
-                </View>
-              </View>
-              <View style={[styles.codeBlock, styles.marginBottomLg]}>
-                <Text style={[styles.textXS, styles.monospace]}>nx graph</Text>
-              </View>
-              <View style={styles.listItem}>
-                <Svg
-                  width={24}
-                  height={24}
-                  stroke="#000000"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <Path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-                  />
-                </Svg>
-                <View style={styles.listItemTextContainer}>
-                  <Text style={styles.textSm}>Add UI library</Text>
-                </View>
-              </View>
-              <View style={[styles.codeBlock, styles.marginBottomLg]}>
-                <Text style={[styles.textXS, styles.monospace, styles.comment]}>
-                  # Generate UI lib
-                </Text>
-                <Text
-                  style={[
-                    styles.textXS,
-                    styles.monospace,
-                    styles.marginBottomMd,
-                  ]}
-                >
-                  nx g @nx/react-native:lib ui
-                </Text>
-                <Text style={[styles.textXS, styles.monospace, styles.comment]}>
-                  # Add a component
-                </Text>
-                <Text style={[styles.textXS, styles.monospace]}>nx g \</Text>
-                <Text style={[styles.textXS, styles.monospace]}>
-                  @nx/react-native:component \
-                </Text>
-                <Text style={[styles.textXS, styles.monospace]}>
-                  ui/src/lib/button
-                </Text>
-              </View>
-            </View>
-            <View style={[styles.listItem, styles.love]}>
-              <Text style={styles.textSubtle}>Carefully crafted with </Text>
-              <Svg
-                width={24}
-                height={24}
-                fill="rgba(252, 165, 165, 1)"
-                stroke="none"
-                viewBox="0 0 24 24"
-              >
-                <Path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"
-                />
-              </Svg>
-            </View>
-          </View>
-        </ScrollView>
-      </SafeAreaView>
+        </View>
+      ) : (
+        <Text variant="caption" color={c.muted}>
+          Indiquez le numéro et la rue.
+        </Text>
+      )}
+      <Button
+        disabled={!valid}
+        title="Confirmer l’adresse"
+        onPress={() => save(value.trim())}
+      />
     </>
   );
-};
+}
+
+function Home({
+  address,
+  job,
+  open,
+  tab,
+}: {
+  address: string;
+  job?: Job;
+  open: (name: Flow) => void;
+  tab: (name: Tab) => void;
+}) {
+  const active = job && job.stage < 2;
+  return (
+    <>
+      <View style={styles.between}>
+        <Brand />
+        <Pressable
+          accessibilityLabel="Ouvrir le profil"
+          onPress={() => tab('Profil')}
+        >
+          <Avatar name="Thomas Roy" />
+        </Pressable>
+      </View>
+      <View style={{ gap: 6 }}>
+        <Text variant="h1">Bonjour Thomas!</Text>
+        <Pressable style={styles.line} onPress={() => open('address')}>
+          <Icon name="Suivi" size={18} />
+          <Text color={c.muted} variant="label" style={{ flexShrink: 1 }}>
+            {address} · Montréal
+          </Text>
+          <Text color={c.cobalt}>⌄</Text>
+        </Pressable>
+      </View>
+      {active && (
+        <Card onPress={() => tab('Suivi')}>
+          <View style={styles.between}>
+            <Badge label={statuses[job.stage]} />
+            <Icon name="arrow" />
+          </View>
+          <Text variant="title">
+            {job.stage === 0
+              ? 'Marc arrive dans 12 min'
+              : 'Marc déneige votre entrée'}
+          </Text>
+          <Text variant="caption">
+            {job.address} · {job.company}
+          </Text>
+        </Card>
+      )}
+      <Card
+        style={{ backgroundColor: c.cobalt }}
+        onPress={() => open('estimate')}
+      >
+        <View style={styles.between}>
+          <Icon name="flake" size={34} color="white" />
+          <Icon name="arrow" color="white" />
+        </View>
+        <View style={{ gap: 4 }}>
+          <Text variant="h2" color="white">
+            Déneiger maintenant
+          </Text>
+          <Text color={c.frost}>Un seul passage · 49 $ sans contrat</Text>
+        </View>
+      </Card>
+      <Card onPress={() => open('partners')}>
+        <View style={styles.between}>
+          <Badge label="Pour la saison" />
+          <Icon name="arrow" />
+        </View>
+        <View style={{ gap: 4 }}>
+          <Text variant="h2">Trouver une entreprise</Text>
+          <Text color={c.muted}>Comparez les équipes de votre secteur.</Text>
+        </View>
+      </Card>
+      <Pressable
+        style={[
+          styles.line,
+          { padding: 15, backgroundColor: c.frost, borderRadius: 16 },
+        ]}
+        onPress={() => open('invite')}
+      >
+        <Icon name="gift" />
+        <Text style={{ flex: 1 }} variant="label" color={c.cobalt}>
+          Partage ton lien, gagne des crédits
+        </Text>
+        <Icon name="arrow" size={19} />
+      </Pressable>
+      {CAMPAIGN_ENABLED && (
+        <Card onPress={() => open('campaign')}>
+          <Text variant="title">
+            Loterie hivernale · Participation gratuite
+          </Text>
+        </Card>
+      )}
+      <Button
+        variant="ghost"
+        title="Offrir un déneigement"
+        onPress={() => open('gift')}
+      />
+    </>
+  );
+}
+function timestamp() {
+  const date = new Date();
+  return (
+    date.toLocaleDateString('fr-CA', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    }) +
+    ' · ' +
+    date.getHours() +
+    ' h ' +
+    String(date.getMinutes()).padStart(2, '0')
+  );
+}
+
+export function App() {
+  const [ready, setReady] = useState(false);
+  const [address, setAddress] = useState('142 Rue Saint-Denis');
+  const [tab, setTab] = useState<Tab>('Accueil');
+  const [stack, setStack] = useState<Page[]>([]);
+  const [credits, setCredits] = useState(25);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [visits, setVisits] = useState<Visit[]>([]);
+  const [alerts, setAlerts] = useState([true, true]);
+  const page = stack[stack.length - 1];
+  const job = jobs[0];
+  const go = (name: Tab) => {
+    setStack([]);
+    setTab(name);
+  };
+  const open = (name: Flow, company?: string) =>
+    setStack((prev) => [...prev, { name, company }]);
+  const back = () => {
+    if (page?.name === 'confirmed') go('Accueil');
+    else setStack((prev) => prev.slice(0, -1));
+  };
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (page) back();
+      else if (tab !== 'Accueil') go('Accueil');
+      else return false;
+      return true;
+    });
+    return () => listener.remove();
+  });
+  function confirm(total: number, applied: number) {
+    const nextJob = {
+      address,
+      company: page.company || 'Déneigement Boréal',
+      price: total + applied,
+      credit: applied,
+      stage: 0,
+      season: !!page.company,
+    };
+    // A second demo order waits behind the current dispatch.
+    setJobs((prev) => [...prev.filter((item) => item.stage < 2), nextJob]);
+    setCredits(credits - applied);
+    setStack([{ name: 'confirmed', company: page.company }]);
+  }
+  function advance() {
+    if (job.stage === 1)
+      setVisits((prev) => [{ ...job, stamp: timestamp() }, ...prev]);
+    setJobs((prev) => [{ ...job, stage: job.stage + 1 }, ...prev.slice(1)]);
+  }
+  function content() {
+    if (!ready || page?.name === 'address')
+      return (
+        <Address
+          address={address}
+          first={!ready}
+          save={(value) => {
+            setAddress(value);
+            setReady(true);
+            back();
+          }}
+        />
+      );
+    if (page) {
+      switch (page.name) {
+        case 'invite':
+          return <Invite credits={credits} />;
+        case 'gift':
+          return <Gift done={() => go('Accueil')} />;
+        case 'campaign':
+          return CAMPAIGN_ENABLED ? <Campaign /> : null;
+        case 'confirmed': {
+          const order = jobs[jobs.length - 1];
+          return (
+            <>
+              <Winter />
+              <Badge label="Paiement simulé" />
+              <Text variant="h1">
+                {order.season ? 'Contrat signé!' : 'Demande confirmée!'}
+              </Text>
+              <Text>
+                {order.company} · {order.address}
+              </Text>
+              <Text color={c.muted}>
+                {order.price - order.credit} $ payés avec Visa •••• 4242.{' '}
+                {jobs.length > 1
+                  ? 'Votre passage est en file d’attente.'
+                  : 'Marc Lavoie se dirige vers votre entrée.'}
+              </Text>
+              <Button
+                title="Suivre le déneigement"
+                onPress={() => go('Suivi')}
+              />
+            </>
+          );
+        }
+        default:
+          return (
+            <Order
+              key={page.name}
+              step={page.name}
+              address={address}
+              sector={sectorOf(address)}
+              company={page.company || ''}
+              credits={credits}
+              next={open}
+              confirm={confirm}
+              edit={() => open('address')}
+            />
+          );
+      }
+    }
+    switch (tab) {
+      case 'Accueil':
+        return (
+          <Home
+            address={address}
+            job={jobs.find((item) => item.stage < 2)}
+            open={open}
+            tab={go}
+          />
+        );
+      case 'Suivi':
+        return job ? (
+          <>
+            <Tracking
+              address={job.address}
+              company={job.company}
+              stage={job.stage}
+              onAdvance={advance}
+              stamp={visits[0]?.stamp}
+            />
+            {jobs.length > 1 && (
+              <Button
+                variant="secondary"
+                title={
+                  job.stage === 2
+                    ? 'Suivre le prochain passage'
+                    : 'Passage suivant en attente'
+                }
+                disabled={job.stage !== 2}
+                onPress={() => setJobs((prev) => prev.slice(1))}
+              />
+            )}
+          </>
+        ) : (
+          <>
+            <Text variant="h1">Suivi</Text>
+            <Winter />
+            <Text variant="h2">Aucun passage en cours</Text>
+            <Text color={c.muted}>
+              Dès qu’une équipe prend la route, suivez son trajet ici.
+            </Text>
+            <Button
+              title="Déneiger maintenant"
+              onPress={() => open('estimate')}
+            />
+          </>
+        );
+      case 'Historique':
+        return <History visits={visits} />;
+      case 'Profil':
+        return (
+          <>
+            <Text variant="h1">Profil</Text>
+            <View style={styles.line}>
+              <Avatar name="Thomas Roy" />
+              <Text variant="h2">Thomas Roy</Text>
+            </View>
+            <Card
+              style={{ backgroundColor: c.cobalt }}
+              onPress={() => open('invite')}
+            >
+              <Text color="white" variant="label">
+                Crédits disponibles
+              </Text>
+              <Text color="white" variant="display">
+                {credits} $
+              </Text>
+              <Text color="white">Parrainage →</Text>
+            </Card>
+            <Card>
+              <ListRow
+                title="Adresse principale"
+                subtitle={address + ', Montréal'}
+                onPress={() => open('address')}
+              />
+              <ListRow title="Paiement simulé" subtitle="Visa •••• 4242" />
+              <ListRow
+                title="Offrir un déneigement"
+                onPress={() => open('gift')}
+              />
+            </Card>
+            <Card>
+              <Text variant="title">Notifications</Text>
+              {['Arrivée de l’équipe', 'Fin du déneigement'].map((label, i) => (
+                <ListRow
+                  key={label}
+                  title={label}
+                  right={
+                    <Switch
+                      accessibilityLabel={label}
+                      value={alerts[i]}
+                      trackColor={{ true: c.cobalt }}
+                      onValueChange={(value) =>
+                        setAlerts((old) =>
+                          old.map((v, index) => (i === index ? value : v)),
+                        )
+                      }
+                    />
+                  }
+                />
+              ))}
+            </Card>
+          </>
+        );
+    }
+  }
+  return (
+    <Screen>
+      {page && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={back}
+          style={[styles.line, { paddingHorizontal: 20, minHeight: 48 }]}
+        >
+          <Icon name="back" size={20} />
+          <Text variant="label" color={c.cobalt}>
+            {page.name === 'confirmed' ? 'Accueil' : 'Retour'}
+          </Text>
+        </Pressable>
+      )}
+      <ScrollView
+        key={page?.name || (!ready ? 'start' : tab)}
+        keyboardShouldPersistTaps="handled"
+        style={{ flex: 1 }}
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingTop: page ? 8 : 22,
+          paddingBottom: 32,
+          gap: 18,
+        }}
+      >
+        {content()}
+      </ScrollView>
+      {ready && !page && (
+        <View style={styles.tabs}>
+          {tabs.map((name) => {
+            const selected = name === tab;
+            const color = selected ? c.cobalt : c.muted;
+            return (
+              <Pressable
+                key={name}
+                accessibilityRole="tab"
+                accessibilityState={{ selected }}
+                onPress={() => go(name)}
+                style={{
+                  alignItems: 'center',
+                  flex: 1,
+                  gap: 4,
+                  paddingVertical: 12,
+                }}
+              >
+                <Icon name={name} color={color} />
+                <Text variant="caption" color={color}>
+                  {name}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+    </Screen>
+  );
+}
 const styles = StyleSheet.create({
-  scrollView: {
-    backgroundColor: '#ffffff',
-  },
-  codeBlock: {
-    backgroundColor: 'rgba(55, 65, 81, 1)',
-    marginVertical: 12,
-    padding: 12,
-    borderRadius: 4,
-  },
-  monospace: {
-    color: '#ffffff',
-    fontFamily: 'Courier New',
-    marginVertical: 4,
-  },
-  comment: {
-    color: '#cccccc',
-  },
-  marginBottomSm: {
-    marginBottom: 6,
-  },
-  marginBottomMd: {
-    marginBottom: 18,
-  },
-  marginBottomLg: {
-    marginBottom: 24,
-  },
-  textLight: {
-    fontWeight: '300',
-  },
-  textBold: {
-    fontWeight: '500',
-  },
-  textCenter: {
-    textAlign: 'center',
-  },
-  text2XS: {
-    fontSize: 12,
-  },
-  textXS: {
-    fontSize: 14,
-  },
-  textSm: {
-    fontSize: 16,
-  },
-  textMd: {
-    fontSize: 18,
-  },
-  textLg: {
-    fontSize: 24,
-  },
-  textXL: {
-    fontSize: 48,
-  },
-  textContainer: {
-    marginVertical: 12,
-  },
-  textSubtle: {
-    color: '#6b7280',
-  },
-  section: {
-    marginVertical: 12,
-    marginHorizontal: 12,
-  },
-  shadowBox: {
-    backgroundColor: 'white',
-    borderRadius: 24,
-    shadowColor: 'black',
-    shadowOpacity: 0.15,
-    shadowOffset: {
-      width: 1,
-      height: 4,
-    },
-    shadowRadius: 12,
-    padding: 24,
-    marginBottom: 24,
-  },
-  listItem: {
-    display: 'flex',
+  line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  between: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  listItemTextContainer: {
-    marginLeft: 12,
-    flex: 1,
-  },
-  appTitleText: {
-    paddingTop: 12,
-    fontWeight: '500',
-  },
-  hero: {
-    borderRadius: 12,
-    backgroundColor: '#143055',
-    padding: 36,
-    marginBottom: 24,
-  },
-  heroTitle: {
-    flex: 1,
-    flexDirection: 'row',
-  },
-  heroTitleText: {
-    color: '#ffffff',
-    marginLeft: 12,
-  },
-  heroText: {
-    color: '#ffffff',
-    marginVertical: 12,
-  },
-  whatsNextButton: {
-    backgroundColor: '#ffffff',
-    paddingVertical: 16,
-    borderRadius: 8,
-    width: '50%',
-    marginTop: 24,
-  },
-  learning: {
-    marginVertical: 12,
-  },
-  love: {
-    marginTop: 12,
+  mark: {
+    backgroundColor: c.cobalt,
+    width: 38,
+    height: 38,
+    borderRadius: 13,
+    alignItems: 'center',
     justifyContent: 'center',
   },
+  tabs: {
+    flexDirection: 'row',
+    backgroundColor: c.white,
+    borderTopWidth: 1,
+    borderColor: c.border,
+  },
 });
-
 export default App;
