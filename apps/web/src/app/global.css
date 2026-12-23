@@ -1,7 +1,7 @@
 /* Pelleto design system — Tailwind v4 + shadcn-style tokens.
    Read by the design-sync command. Brand: a blue winter night, clean snow,
    the orange of a snow plough, the yellow of a lit window. */
-@import url("https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700;800&family=Sofia+Sans+Extra+Condensed:wght@700;800;900&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700;800&family=Sofia+Sans+Extra+Condensed:wght@700;800;900&family=Space+Mono:wght@400;700&display=swap");
 @import "tailwindcss";
 
 @custom-variant dark (&:is(.dark *));
@@ -42,7 +42,7 @@
 
   --font-sans: "Sofia Sans", system-ui, sans-serif;
   --font-display: "Sofia Sans Extra Condensed", Impact, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-mono: "Space Mono", ui-monospace, monospace;
 }
 
 .dark {
@@ -93,6 +93,13 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+
+  --color-snow: var(--snow);
+  --color-nuit: var(--nuit);
+  --color-frost: var(--frost);
+  --color-cobalt: var(--cobalt);
+  --color-plough: var(--plough);
+  --color-window: var(--window);
 
   --font-sans: var(--font-sans);
   --font-display: var(--font-display);
