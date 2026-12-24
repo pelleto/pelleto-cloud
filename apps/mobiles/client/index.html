@@ -1,15 +1,55 @@
 <!doctype html>
-<html lang="en" style="height: 100%">
+<html lang="fr-CA">
   <head>
     <meta charset="utf-8" />
-    <title>OrgClient</title>
+    <title>Pelleto</title>
     <base href="/" />
 
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <!-- Opens full screen when added to an iPhone home screen. -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Pelleto" />
+    <!-- Keeps the clock readable in both themes. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="theme-color" content="#000000" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #f2f2f7;
+        background: var(--bg, #f2f2f7);
+      }
+      @media (prefers-color-scheme: dark) {
+        html,
+        body {
+          background: var(--bg, #000);
+        }
+      }
+      /* Phones hide scrollbars, so the desktop preview does too. */
+      * {
+        scrollbar-width: none;
+      }
+      /* dvh follows Safari's toolbars as they show and hide. */
+      #root {
+        display: flex;
+        height: 100vh;
+        height: 100dvh;
+      }
+      /* From the home screen, iOS leaves out the status bar in 100% and dvh. */
+      @media (display-mode: standalone) {
+        #root {
+          height: 100vh;
+        }
+      }
+    </style>
   </head>
-  <body style="height: 100%">
-    <div id="root" style="display: flex; height: 100%"></div>
+  <body>
+    <div id="root"></div>
     <script type="module" src="/src/main-web.tsx"></script>
   </body>
 </html>

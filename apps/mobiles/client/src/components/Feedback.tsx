@@ -1,7 +1,8 @@
-﻿import { ReactNode, useEffect, useRef } from 'react';
+import { ReactNode, useEffect, useRef } from 'react';
 import { Animated, View, ActivityIndicator } from 'react-native';
+import { Icon } from './Art';
 import { Text } from './index';
-import { colors as c } from '../design/theme';
+import { colors as c, glass, safeTop } from '../design/theme';
 import { stages } from '../lib/dispatch';
 export function Fade({ children }: { children: ReactNode }) {
   const opacity = useRef(new Animated.Value(0)).current;
@@ -14,27 +15,30 @@ export function Fade({ children }: { children: ReactNode }) {
     a.start();
     return () => a.stop();
   }, [opacity]);
-  return <Animated.View style={{ opacity, gap: 18 }}>{children}</Animated.View>;
+  return <Animated.View style={{ opacity, gap: 20 }}>{children}</Animated.View>;
 }
 export function Toast({ message }: { message: string }) {
   return (
     <View
       accessibilityLiveRegion="polite"
       pointerEvents="none"
-      style={{
-        position: 'absolute',
-        bottom: 84,
-        alignSelf: 'center',
-        backgroundColor: c.nuit,
-        borderRadius: 24,
-        paddingVertical: 12,
-        paddingHorizontal: 18,
-      }}
+      style={[
+        glass,
+        {
+          position: 'absolute',
+          top: safeTop(8),
+          alignSelf: 'center',
+          borderRadius: 24,
+          paddingVertical: 12,
+          paddingHorizontal: 18,
+        },
+      ]}
     >
       <Fade>
-        <Text color="white" variant="label">
-          ✓ {message}
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Icon name="check" color={c.success} size={20} weight={2.8} />
+          <Text variant="label">{message}</Text>
+        </View>
       </Fade>
     </View>
   );
@@ -42,7 +46,7 @@ export function Toast({ message }: { message: string }) {
 export function Spinner() {
   return (
     <ActivityIndicator
-      color={c.cobalt}
+      color={c.accent}
       size="large"
       accessibilityLabel="Recherche en cours"
     />
@@ -71,7 +75,7 @@ export function Skeleton() {
     >
       <View
         style={{
-          backgroundColor: c.frost,
+          backgroundColor: c.raised,
           width: 50,
           height: 50,
           borderRadius: 25,
@@ -82,10 +86,10 @@ export function Skeleton() {
           <View
             key={n}
             style={{
-              height: 14,
-              borderRadius: 8,
+              height: 12,
+              borderRadius: 3,
               width: n === 1 ? '90%' : '60%',
-              backgroundColor: c.frost,
+              backgroundColor: c.raised,
             }}
           />
         ))}
@@ -95,7 +99,7 @@ export function Skeleton() {
 }
 export function Timeline({ stage }: { stage: number }) {
   return (
-    <View style={{ gap: 6 }}>
+    <View style={{ gap: 10 }}>
       {stages.map((name, i) => {
         const checked = i < stage || stage === 3;
         const active = i === stage;
@@ -112,22 +116,23 @@ export function Timeline({ stage }: { stage: number }) {
                 alignItems: 'center',
                 justifyContent: 'center',
                 backgroundColor: checked
-                  ? '#087459'
+                  ? '#248A3D'
                   : active
-                    ? c.cobalt
-                    : c.frost,
+                    ? c.primary
+                    : c.raised,
               }}
             >
-              <Text
-                variant="caption"
-                color={checked || active ? 'white' : c.muted}
-              >
-                {checked ? '✓' : i + 1}
-              </Text>
+              {checked ? (
+                <Icon name="check" color={c.white} size={14} weight={3.2} />
+              ) : (
+                <Text variant="caption" color={active ? c.white : c.muted}>
+                  {i + 1}
+                </Text>
+              )}
             </View>
             <Text
-              variant={active ? 'label' : 'caption'}
-              color={active ? c.cobalt : checked ? c.ink : c.muted}
+              style={{ fontWeight: active ? '600' : '400' }}
+              color={active ? c.accent : checked ? c.text : c.muted}
             >
               {name}
             </Text>

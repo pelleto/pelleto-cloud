@@ -32,6 +32,7 @@
     "@swc/helpers": "0.5.18",
     "@swc/jest": "~0.2.38",
     "@tailwindcss/postcss": "^4.3.5",
+    "@types/google.maps": "^3.67.1",
     "@types/jest": "~30.0.0",
     "@types/node": "^24.0.0",
     "@types/react": "^19.0.0",

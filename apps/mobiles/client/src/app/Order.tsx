@@ -1,20 +1,47 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  TextStyle,
+  View,
+} from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { Badge, Button, Card, ListRow, Text } from '../components';
-import { colors } from '../design/theme';
+import {
+  Badge,
+  Button,
+  Card,
+  Chevron,
+  Group,
+  ListRow,
+  Segmented,
+  Text,
+  Toggle,
+} from '../components';
+import { Icon } from '../components/Art';
+import { methodNames, usable, type Method } from '../lib/payment';
+import { MethodPicker } from './Payment';
+import { colors, radius, typography } from '../design/theme';
 
-export type OrderStep = 'estimate' | 'partners' | 'detail' | 'contract' | 'pay';
+export type OrderStep = 'partners' | 'detail' | 'contract' | 'pay';
 
 type OrderProps = {
   step: OrderStep;
   address: string;
   sector: string;
+  area: string;
   credits: number;
   company: string;
   plan?: string;
   next: (step: OrderStep, company?: string, plan?: string) => void;
-  confirm: (totalAfterCredit: number, applied: number, plan?: string) => void;
+  method: Method;
+  confirm: (
+    totalAfterCredit: number,
+    applied: number,
+    method: Method,
+    plan?: string,
+  ) => void;
   edit: () => void;
 };
 
@@ -37,7 +64,6 @@ export type Company = {
   initials: string;
   about: string;
   extra: string;
-  mark?: string;
 };
 export const companies: Company[] = [
   {
@@ -46,8 +72,8 @@ export const companies: Company[] = [
     count: 128,
     initials: 'DB',
     reviews: [
-      '« À 6 h 30, je pouvais déjà sortir ma voiture. » — Léa B.',
-      '« Marc est revenu après la charrue, sans rappel. » — Félix R.',
+      '« À 6 h 30, je pouvais déjà sortir ma voiture. » Léa B.',
+      '« Marc est revenu après la charrue, sans rappel. » Félix R.',
     ],
     zones: [plateau, 'Rosemont', 'Verdun'],
     minutes: 12,
@@ -57,7 +83,6 @@ export const companies: Company[] = [
     about:
       'Depuis 2012, Marc et son équipe sillonnent les rues de Montréal avec des tracteurs compacts adaptés aux entrées étroites.',
     extra: 'Dégagement du banc de neige après le passage de la ville',
-    mark: 'M16 2 5 17h6L3 26h11v4h4v-4h11l-8-9h6Z',
     color: '#107668',
   },
   {
@@ -65,7 +90,7 @@ export const companies: Company[] = [
     rating: 4.8,
     count: 96,
     initials: 'EN',
-    reviews: ['« Même le petit chemin jusqu’à ma porte est dégagé. » — Lou G.'],
+    reviews: ['« Même le petit chemin jusqu’à ma porte est dégagé. » Lou G.'],
     zones: [plateau, 'Rosemont'],
     minutes: 24,
     available: true,
@@ -73,15 +98,14 @@ export const companies: Company[] = [
     about:
       'Une entreprise familiale spécialisée dans les entrées résidentielles et les petits immeubles du quartier.',
     extra: 'Pelletage du trottoir privé jusqu’à la porte',
-    mark: 'M1 26 13 5l5 9 4-6 10 18h-6l-4-8-5 8Zm9-5h6l-3-6Z',
-    color: colors.cobalt,
+    color: '#3456D9',
   },
   {
     name: 'Neige Express',
     rating: 4.7,
     count: 83,
     initials: 'NE',
-    reviews: ['« Ils ont mis du gravier sur la pente du garage. » — Max T.'],
+    reviews: ['« Ils ont mis du gravier sur la pente du garage. » Max T.'],
     zones: [plateau, 'Verdun'],
     minutes: 38,
     available: false,
@@ -89,8 +113,7 @@ export const companies: Company[] = [
     about:
       'Ses équipes de nuit préparent les entrées avant le départ au travail et repassent après les fortes chutes.',
     extra: 'Épandage d’abrasif sur les plaques de glace',
-    mark: 'M9 4h22l-4 6H5Zm-4 9h22l-4 6H1Zm3 9h12l-4 6H4Z',
-    color: colors.nuit,
+    color: '#46507A',
   },
   {
     name: 'Pelle & Pin',
@@ -98,9 +121,7 @@ export const companies: Company[] = [
     color: '#A93813',
     rating: 4.9,
     count: 52,
-    reviews: [
-      '« Nos plates-bandes ont survécu à la grosse bordée ! » — Kim J.',
-    ],
+    reviews: ['« Nos plates-bandes ont survécu à la grosse bordée ! » Kim J.'],
     zones: ['Verdun', 'Rosemont', plateau],
     minutes: 32,
     available: true,
@@ -116,7 +137,7 @@ export const companies: Company[] = [
     color: '#65449F',
     rating: 4.6,
     count: 74,
-    reviews: ['« La photo m’a rassurée pendant mes vacances. » — Sarah B.'],
+    reviews: ['« La photo m’a rassurée pendant mes vacances. » Sarah B.'],
     zones: ['Verdun', 'Rosemont'],
     minutes: 18,
     available: true,
@@ -131,7 +152,7 @@ export const companies: Company[] = [
     color: '#156083',
     rating: 4.8,
     count: 167,
-    reviews: ['« Ils ont pris soin de ma clôture en bois. » — René V.'],
+    reviews: ['« Ils ont pris soin de ma clôture en bois. » René V.'],
     zones: [plateau, 'Rosemont', 'Verdun'],
     minutes: 45,
     available: false,
@@ -145,16 +166,123 @@ export const companies: Company[] = [
 export function CompanyMark({ partner }: { partner: Company }) {
   return (
     <View style={[styles.logo, { backgroundColor: partner.color }]}>
-      {partner.mark ? (
-        <Svg width={27} height={27} viewBox="0 0 32 32">
-          <Path d={partner.mark} fill={colors.white} fillRule="evenodd" />
-        </Svg>
-      ) : (
-        <Text variant="title" color={colors.white}>
-          {partner.initials}
-        </Text>
-      )}
+      <Text variant="label" color={colors.white}>
+        {partner.initials}
+      </Text>
     </View>
+  );
+}
+
+function Star() {
+  return (
+    <Svg width={13} height={13} viewBox="0 0 20 20">
+      <Path
+        fill="#FFC64B"
+        d="M10 0l3 6.5 7 1-5 5 1 7-6-3.4-6 3.4 1-7-5-5 7-1Z"
+      />
+    </Svg>
+  );
+}
+
+export function CompanyRow({
+  partner,
+  onPress,
+}: {
+  partner: Company;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.company,
+        pressed && { backgroundColor: colors.pressed },
+      ]}
+    >
+      <CompanyMark partner={partner} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text>{partner.name}</Text>
+        <View style={[styles.row, { gap: 4 }]}>
+          <Star />
+          <Text variant="caption" color={colors.muted}>
+            {partner.rating.toFixed(1).replace('.', ',')} ({partner.count}),{' '}
+            {partner.available
+              ? 'dans ' + partner.minutes + ' min'
+              : 'sur réservation'}
+          </Text>
+        </View>
+      </View>
+      <View style={{ alignItems: 'flex-end' }}>
+        <Text>{money(partner.plans[0].price)}</Text>
+        <Text variant="caption" color={colors.muted}>
+          par saison
+        </Text>
+      </View>
+      <Chevron />
+    </Pressable>
+  );
+}
+
+const sorts = ['Mieux notées', 'Moins chères', 'Disponibles'] as const;
+const normalize = (value: string) =>
+  value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+
+function Partners({
+  sector,
+  area,
+  open,
+}: {
+  sector: string;
+  area: string;
+  open: (company: string) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<(typeof sorts)[number]>(sorts[0]);
+  const results = companies
+    .filter(
+      (item) =>
+        item.zones.includes(sector) &&
+        (sort !== 'Disponibles' || item.available) &&
+        normalize(item.name).includes(normalize(query)),
+    )
+    .sort((a, b) =>
+      sort === 'Moins chères'
+        ? a.plans[0].price - b.plans[0].price
+        : b.rating - a.rating || b.count - a.count,
+    );
+  return (
+    <>
+      <View style={styles.search}>
+        <Icon name="search" size={20} weight={2.2} color={colors.muted} />
+        <TextInput
+          accessibilityLabel="Rechercher une entreprise"
+          placeholder="Rechercher"
+          placeholderTextColor={colors.muted}
+          selectionColor={colors.accent}
+          value={query}
+          onChangeText={setQuery}
+          style={styles.query}
+        />
+      </View>
+      <Segmented options={sorts} value={sort} onChange={setSort} />
+      <Group footer={`${area}. Prix par saison, frais et taxes inclus.`}>
+        {results.map((item) => (
+          <CompanyRow
+            key={item.name}
+            partner={item}
+            onPress={() => open(item.name)}
+          />
+        ))}
+        {results.length === 0 && (
+          <Text style={{ padding: 20 }}>Aucune entreprise trouvée.</Text>
+        )}
+      </Group>
+    </>
   );
 }
 
@@ -165,12 +293,7 @@ function CompanyHeader({ partner }: { partner: Company }) {
       <View style={{ flex: 1, gap: 4 }}>
         <Text variant="title">{partner.name}</Text>
         <View style={styles.row}>
-          <Svg width={16} height={16} viewBox="0 0 20 20">
-            <Path
-              fill={colors.window}
-              d="M10 0l3 6.5 7 1-5 5 1 7-6-3.4-6 3.4 1-7-5-5 7-1Z"
-            />
-          </Svg>
+          <Star />
           <Text variant="label">
             {partner.rating.toFixed(1).replace('.', ',')} / 5
           </Text>
@@ -193,10 +316,10 @@ function Services({
   return (
     <Card style={styles.stack}>
       <Text variant="title">
-        {plan.name} · {money(plan.price)}
+        {plan.name}, {money(plan.price)}
       </Text>
       <Text variant="caption" color={colors.muted}>
-        De la signature au 15 avril 2027 · Taxes incluses
+        De la signature au 15 avril 2027, taxes incluses
       </Text>
       {[
         'Entrée de deux voitures maximum',
@@ -207,7 +330,7 @@ function Services({
         'Suivi et photo après chaque passage',
       ].map((item) => (
         <View key={item} style={styles.row}>
-          <Text color={colors.cobalt}>✓</Text>
+          <Icon name="check" size={18} />
           <Text style={{ flex: 1 }}>{item}</Text>
         </View>
       ))}
@@ -230,8 +353,8 @@ function Amount({
         {label}
       </Text>
       <Text
-        variant={total ? 'h2' : 'label'}
-        color={value < 0 ? colors.cobalt : colors.ink}
+        variant={total ? 'h2' : 'body'}
+        color={value < 0 ? colors.accent : colors.text}
       >
         {money(value)}
       </Text>
@@ -277,7 +400,7 @@ export function Breakdown({
         total
       />
       <Text variant="caption" color={colors.muted}>
-        Taxes illustratives · Dollars canadiens
+        Taxes illustratives, dollars canadiens
       </Text>
     </>
   );
@@ -287,79 +410,53 @@ export function Order({
   step,
   address,
   sector,
+  area,
   credits,
   company,
   plan,
+  method,
   next,
   confirm,
   edit,
 }: OrderProps) {
   const [accepted, setAccepted] = useState(false);
+  const [chosen, setChosen] = useState(method);
   const partner = companies.find((item) => item.name === company);
   const selected =
     partner?.plans.find((item) => item.name === plan) ?? partner?.plans[0];
   const covered = partner?.zones.includes(sector);
   const location = (
-    <Card>
+    <Group>
       <ListRow
         title={address}
-        subtitle={sector}
+        subtitle={area}
         onPress={edit}
-        right={
-          <Text variant="label" color={colors.cobalt}>
-            Modifier
-          </Text>
-        }
+        right={<Text color={colors.accent}>Modifier</Text>}
       />
-    </Card>
+    </Group>
   );
 
   if (step === 'partners') {
     return (
-      <>
-        <Text variant="h1">Entreprises partenaires</Text>
-        <Text color={colors.muted}>
-          {sector} · Prix par saison, frais et taxes inclus.
-        </Text>
-        {companies
-          .filter((item) => item.zones.includes(sector))
-          .map((item) => (
-            <Card
-              key={item.name}
-              style={styles.stack}
-              onPress={() => next('detail', item.name)}
-            >
-              <CompanyHeader partner={item} />
-              <Text variant="caption" color={colors.muted}>
-                Réponse en {item.minutes} min ·{' '}
-                {item.available ? 'Disponible maintenant' : 'Sur réservation'}
-              </Text>
-              <View style={[styles.row, styles.divider]}>
-                <Text variant="label" style={{ flex: 1 }}>
-                  Dès {money(item.plans[0].price)} / saison
-                </Text>
-                <Text variant="label" color={colors.cobalt}>
-                  Voir →
-                </Text>
-              </View>
-            </Card>
-          ))}
-      </>
+      <Partners
+        sector={sector}
+        area={area}
+        open={(name) => next('detail', name)}
+      />
     );
   }
 
   if (partner && step === 'detail') {
     return (
       <>
-        <Text variant="h1">Ton partenaire</Text>
         <Card style={styles.stack}>
           <CompanyHeader partner={partner} />
           <Badge
-            label={`Réponse en ${partner.minutes} min · ${partner.available ? 'Disponible' : 'Sur réservation'}`}
+            label={`Réponse en ${partner.minutes} min, ${partner.available ? 'disponible' : 'sur réservation'}`}
           />
           <Text>{partner.about}</Text>
           <Text variant="label">Secteurs desservis</Text>
-          <Text color={colors.muted}>{partner.zones.join(' · ')}</Text>
+          <Text color={colors.muted}>{partner.zones.join(', ')}</Text>
         </Card>
         <Text variant="h2">Forfaits de saison</Text>
         {!covered && (
@@ -370,7 +467,7 @@ export function Order({
             <Services partner={partner} plan={item} />
             <Button
               disabled={!covered}
-              title={`Choisir ${item.name} · ${money(item.price)}`}
+              title={`Choisir ${item.name}, ${money(item.price)}`}
               onPress={() => next('contract', company, item.name)}
             />
           </View>
@@ -388,7 +485,6 @@ export function Order({
   if (partner && selected && step === 'contract') {
     return (
       <>
-        <Text variant="h1">Contrat saisonnier</Text>
         <CompanyHeader partner={partner} />
         {location}
         {!covered && (
@@ -399,28 +495,20 @@ export function Order({
         )}
         <Services partner={partner} plan={selected} />
         <Text color={colors.muted}>
-          Paiement unique, sans renouvellement automatique. La signature et le
-          paiement sont simulés.
+          Paiement unique ou en 4 versements avec Klarna, sans renouvellement
+          automatique. La signature et le paiement sont simulés.
         </Text>
-        <Pressable
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: accepted }}
-          onPress={() => setAccepted(!accepted)}
-          style={[styles.row, { minHeight: 44 }]}
-        >
-          <View
-            style={[
-              styles.check,
-              accepted && { backgroundColor: colors.cobalt },
-            ]}
-          >
-            {accepted && <Text color={colors.white}>✓</Text>}
-          </View>
+        <Card style={styles.row}>
           <Text style={{ flex: 1 }}>
             J’accepte les conditions du contrat avec {company} et je signe
             électroniquement.
           </Text>
-        </Pressable>
+          <Toggle
+            label="J’accepte et je signe"
+            value={accepted}
+            onChange={setAccepted}
+          />
+        </Card>
         <Button
           title="Continuer au paiement"
           disabled={!accepted || !covered}
@@ -430,55 +518,34 @@ export function Order({
     );
   }
 
-  if (step === 'estimate') {
-    return (
-      <>
-        <Text variant="h1">Déneiger maintenant</Text>
-        {location}
-        <Card style={styles.stack}>
-          <Badge label="Un passage · Sans contrat" />
-          <Text variant="display">49 $</Text>
-          <Text variant="caption" color={colors.muted}>
-            Prix estimé, taxes incluses
-          </Text>
-          <Text style={styles.divider}>
-            Déneigement d’une entrée de deux voitures maximum, avec suivi en
-            direct et photo du résultat.
-          </Text>
-        </Card>
-        <Text color={colors.muted}>
-          Après le paiement, Pelleto envoie une équipe disponible dans ton
-          secteur.
-        </Text>
-        <Button title="Continuer au paiement" onPress={() => next('pay', '')} />
-      </>
-    );
-  }
-
-  const price = selected?.price ?? 49;
+  const price = selected?.price ?? 0;
+  const paying = usable(chosen, price);
   const applied = Math.min(credits, price);
   const total = price - applied;
   return (
     <>
-      <Text variant="h1">Paiement</Text>
       <Card style={styles.stack}>
         <Text variant="title">{partner?.name ?? 'Déneigement ponctuel'}</Text>
         <Text color={colors.muted}>{address}</Text>
-        <Badge label={selected ? 'Saison · ' + selected.name : 'Un passage'} />
+        <Badge label={selected ? 'Saison ' + selected.name : 'Un passage'} />
         <Breakdown price={price} credit={applied} />
       </Card>
-      <Card>
-        <ListRow
-          title="Visa •••• 4242"
-          subtitle="Paiement simulé · Aucun débit réel"
+      <View style={{ gap: 10 }}>
+        <Text variant="title">Mode de paiement</Text>
+        <MethodPicker
+          value={paying}
+          onChange={setChosen}
+          price={price}
+          total={total}
         />
-      </Card>
+        <Text variant="caption" color={colors.muted}>
+          Paiement simulé, aucun débit réel.
+        </Text>
+      </View>
       <Button
-        title={
-          partner ? `M’abonner pour ${money(total)}` : `Payer ${money(total)}`
-        }
+        title={`Payer ${money(total)} avec ${paying === 'card' ? 'Visa' : methodNames[paying]}`}
         disabled={!!partner && !covered}
-        onPress={() => confirm(total, applied, selected?.name)}
+        onPress={() => confirm(total, applied, paying, selected?.name)}
       />
     </>
   );
@@ -487,21 +554,38 @@ export function Order({
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   stack: { gap: 14 },
+  company: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderBottomWidth: 1,
+    borderColor: colors.line,
+  },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    height: 44,
+    paddingHorizontal: 14,
+    borderRadius: 22,
+    backgroundColor: colors.fill,
+  },
+  query: {
+    ...typography.body,
+    flex: 1,
+    minWidth: 0,
+    alignSelf: 'stretch',
+    color: colors.text,
+    ...(Platform.OS === 'web' &&
+      ({ outlineStyle: 'none' } as unknown as TextStyle)),
+  },
   logo: {
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: radius.small,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  divider: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 14 },
-  check: {
-    width: 25,
-    height: 25,
-    borderRadius: 7,
-    borderWidth: 2,
-    borderColor: colors.cobalt,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  divider: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 14 },
 });

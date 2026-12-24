@@ -1,15 +1,17 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { Clipboard, Platform, Share, StyleSheet, View } from 'react-native';
-import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import {
   Avatar,
   Badge,
   Button,
   Card,
-  SectionHeader,
+  Group,
+  ListRow,
   Text,
   TextField,
 } from '../components';
+import { usable, type Method } from '../lib/payment';
+import { MethodPicker } from './Payment';
 import { colors } from '../design/theme';
 
 const referralCode = 'THOMAS-4821';
@@ -19,33 +21,6 @@ const friends = [
   ['Félix Tremblay', 'Inscrit'],
   ['Louis Bouchard', 'Récompensé'],
 ] as const;
-
-function Parcel() {
-  return (
-    <Svg width={94} height={88} viewBox="0 0 100 94">
-      <Circle cx={50} cy={47} r={41} fill={colors.white} opacity={0.12} />
-      <G transform="rotate(-10 50 48)">
-        <Path
-          d="M50 35C14 36 32 4 44 24L50 35C84 37 70 5 56 24Z"
-          stroke={colors.window}
-          strokeWidth={5}
-          fill="none"
-        />
-        <Rect x={25} y={39} width={50} height={38} rx={6} fill={colors.frost} />
-        <Rect x={20} y={33} width={60} height={14} rx={4} fill={colors.white} />
-        <Path d="M44 33H56V77H44Z" fill={colors.orange} />
-      </G>
-      <Path
-        d="M13 13V27M6 20H20M89 55V65M84 60H94"
-        stroke={colors.window}
-        strokeWidth={3}
-        strokeLinecap="round"
-      />
-      <Circle cx={82} cy={15} r={3} fill={colors.white} />
-      <Circle cx={18} cy={78} r={2.5} fill={colors.white} />
-    </Svg>
-  );
-}
 
 // Channel buttons use the system chooser, without provider SDKs or contact access.
 function ShareLink({
@@ -90,25 +65,13 @@ function ShareLink({
   }
   return (
     <>
-      <Text selectable color={colors.cobalt}>
+      <Text selectable color={colors.accent}>
         {link}
       </Text>
-      {channels ? (
-        <>
-          <Text variant="caption" color={colors.muted}>
-            Choisis ton application dans le menu de partage.
-          </Text>
-          <View style={styles.channels}>
-            {['Facebook', 'Messenger', 'SMS', 'WhatsApp'].map((name) => (
-              <View key={name} style={styles.channel}>
-                <Button title={name} onPress={share} variant="secondary" />
-              </View>
-            ))}
-          </View>
-        </>
-      ) : (
-        <Button title="Partager le cadeau" onPress={share} />
-      )}
+      <Button
+        title={channels ? 'Partager' : 'Partager le cadeau'}
+        onPress={share}
+      />
       <Button title="Copier le lien" onPress={copy} variant="ghost" />
       {feedback ? (
         <Text accessibilityLiveRegion="polite" variant="caption">
@@ -130,7 +93,6 @@ export function Invite({
 }) {
   return (
     <>
-      <Text variant="h1">Parrainage</Text>
       <Card style={styles.hero}>
         <View style={{ flex: 1, gap: 4 }}>
           <Text color={colors.white} variant="label">
@@ -140,10 +102,8 @@ export function Invite({
             {credits} $
           </Text>
         </View>
-        <Parcel />
       </Card>
-      <SectionHeader title="Comment ça marche?" />
-      <Text>
+      <Text color={colors.muted} style={{ paddingHorizontal: 16 }}>
         Partage ton lien. Ton ami reçoit 10 % de rabais sur son premier
         déneigement ou contrat. Dès son premier paiement, tu reçois 10 $ de
         crédit.
@@ -162,21 +122,19 @@ export function Invite({
           message="Profite de 10 % de rabais sur ton premier déneigement ou contrat avec Pelleto!"
         />
       </Card>
-      <SectionHeader title="Tes invitations" />
-      {count > 0 && (
-        <Text variant="caption">Copies et partages du lien · {count}</Text>
-      )}
-      <Card>
+      <Group
+        title="Tes invitations"
+        footer={count > 0 ? `Copies et partages du lien, ${count}` : undefined}
+      >
         {friends.map(([name, status]) => (
-          <View key={name} style={styles.row}>
-            <Avatar name={name} />
-            <Text style={{ flex: 1 }} variant="label">
-              {name}
-            </Text>
-            <Badge label={status} />
-          </View>
+          <ListRow
+            key={name}
+            left={<Avatar name={name} size={36} />}
+            title={name}
+            right={<Text color={colors.muted}>{status}</Text>}
+          />
         ))}
-      </Card>
+      </Group>
     </>
   );
 }
@@ -194,7 +152,8 @@ const gifts = [
   },
 ];
 
-export function Gift({ done }: { done: () => void }) {
+export function Gift({ method, done }: { method: Method; done: () => void }) {
+  const [chosen, setChosen] = useState(method);
   const [plan, setPlan] = useState(gifts[0]);
   const [recipient, setRecipient] = useState('');
   const [note, setNote] = useState('');
@@ -205,9 +164,8 @@ export function Gift({ done }: { done: () => void }) {
       <>
         <Card style={styles.hero}>
           <Text variant="h2" color={colors.white} style={{ flex: 1 }}>
-            Ton cadeau est prêt!
+            Ton cadeau est prêt
           </Text>
-          <Parcel />
         </Card>
         <Text>
           Envoie ce lien à {recipient.trim()} pour lui offrir le cadeau.
@@ -217,7 +175,7 @@ export function Gift({ done }: { done: () => void }) {
           <Text>{note.trim()}</Text>
           <ShareLink
             link={link}
-            message={`Pour ${recipient.trim()} · ${plan.title}\n${note.trim()}`}
+            message={`Pour ${recipient.trim()}, ${plan.title}\n${note.trim()}`}
           />
         </Card>
         <Button title="Retour à l’accueil" variant="secondary" onPress={done} />
@@ -226,7 +184,7 @@ export function Gift({ done }: { done: () => void }) {
   if (review)
     return (
       <>
-        <Text variant="h1">Vérifie ton cadeau</Text>
+        <Text variant="h2">Vérifie ton cadeau</Text>
         <Card>
           <Text variant="title">Pour {recipient.trim()}</Text>
           <Text>{plan.title}</Text>
@@ -238,12 +196,16 @@ export function Gift({ done }: { done: () => void }) {
           />
         </Card>
         <Card>
-          <Text variant="label">Visa •••• 4242</Text>
           <Text variant="h2">Total de {plan.price} $</Text>
           <Text variant="caption">
             Taxes incluses. Paiement simulé, aucun débit.
           </Text>
         </Card>
+        <MethodPicker
+          value={usable(chosen, plan.price)}
+          onChange={setChosen}
+          price={plan.price}
+        />
         <Button
           title={`Payer ${plan.price} $ et créer le lien`}
           onPress={() =>
@@ -254,38 +216,35 @@ export function Gift({ done }: { done: () => void }) {
     );
   return (
     <>
-      <Text variant="h1">Offrir un déneigement</Text>
-      {gifts.map((gift) => (
-        <Card
-          key={gift.title}
-          onPress={() => setPlan(gift)}
-          style={plan === gift ? styles.selected : undefined}
-        >
-          <View style={styles.row}>
-            <Text style={{ flex: 1 }} variant="title">
-              {gift.title}
-            </Text>
-            <Text variant="title">{gift.price} $</Text>
-          </View>
-          <Text color={colors.muted}>{gift.detail}</Text>
-          {plan === gift && <Badge label="Sélectionné" />}
-        </Card>
-      ))}
-      <TextField
-        label="Destinataire"
-        value={recipient}
-        onChangeText={setRecipient}
-        placeholder="Camille"
-        maxLength={60}
-      />
-      <TextField
-        label="Ton message"
-        value={note}
-        onChangeText={setNote}
-        placeholder="Cet hiver, laisse ta pelle au chaud!"
-        multiline
-        maxLength={240}
-      />
+      <Group title="Cadeau">
+        {gifts.map((gift) => (
+          <ListRow
+            key={gift.title}
+            title={gift.title}
+            subtitle={gift.detail}
+            right={<Text color={colors.muted}>{gift.price} $</Text>}
+            checked={plan === gift}
+            onPress={() => setPlan(gift)}
+          />
+        ))}
+      </Group>
+      <Group title="Pour qui?">
+        <TextField
+          label="Prénom"
+          value={recipient}
+          onChangeText={setRecipient}
+          placeholder="Camille"
+          maxLength={60}
+        />
+        <TextField
+          label="Message"
+          value={note}
+          onChangeText={setNote}
+          placeholder="Cet hiver, laisse ta pelle au chaud!"
+          multiline
+          maxLength={240}
+        />
+      </Group>
       <Button
         title="Continuer au paiement"
         disabled={!recipient.trim() || !note.trim()}
@@ -329,14 +288,13 @@ export function Campaign() {
             Un hiver sans pelle
           </Text>
           <Text color={colors.white}>
-            1er prix · Un Pass hiver{'\n'}2e prix · 5 déneigements
+            1er prix : un Pass hiver{'\n'}2e prix : 5 déneigements
           </Text>
         </View>
-        <Parcel />
       </Card>
       <Text variant="title">Tirage le 15 janvier 2027</Text>
       <Card>
-        <Text variant="h2">Tes participations · {entered ? 3 : 2}</Text>
+        <Text variant="h2">Tes participations, {entered ? 3 : 2}</Text>
         <Text>
           2 bonus pour tes invitations gratuites. Aucun achat requis pour toi ou
           tes amis.
@@ -387,16 +345,8 @@ export function Campaign() {
 
 const styles = StyleSheet.create({
   hero: {
-    backgroundColor: colors.cobalt,
+    backgroundColor: colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  row: { flexDirection: 'row', gap: 10, alignItems: 'center' },
-  channels: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  channel: { flexBasis: '46%', flexGrow: 1 },
-  selected: {
-    borderWidth: 1.5,
-    borderColor: colors.cobalt,
-    backgroundColor: colors.frost,
   },
 });

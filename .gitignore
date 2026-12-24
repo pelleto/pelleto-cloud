@@ -123,3 +123,7 @@ yarn-error.log
 /coverage
 test-output
 vite.config.*.timestamp*
+# Local keys and settings
+.env
+.env.*
+!.env.example

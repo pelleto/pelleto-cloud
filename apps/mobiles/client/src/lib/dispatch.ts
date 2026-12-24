@@ -1,4 +1,9 @@
-﻿export const drivers = [
+import type { Theme } from '../design/appearance';
+import type { Cards } from './memberships';
+import type { Place } from './place';
+import { wallet, type Method } from './payment';
+
+export const drivers = [
   { name: 'Marc Lavoie', truck: 'Ford F-350', rating: '4,96' },
   { name: 'Sarah Nguyen', truck: 'RAM 2500', rating: '4,92' },
   { name: 'Hugo Gagné', truck: 'GMC Sierra 3500 HD', rating: '4,98' },
@@ -6,19 +11,30 @@
 export type Visit = {
   id: string;
   address: string;
+  city?: string;
   company: string;
   price: number;
   credit: number;
   plan?: string;
+  service?: string;
+  // Missing on visits saved before payment methods existed.
+  method?: Method;
   stamp: string;
 };
 export type Job = Omit<Visit, 'stamp'> & {
   start: number;
   driver: number;
   sector: string;
+  place?: Place;
 };
 export type Account = {
+  name: string;
+  email: string;
+  phone: string;
+  method: Method;
   address: string;
+  // Missing until the address is found on Google Maps.
+  place?: Place;
   ready: boolean;
   credits: number;
   alerts: boolean[];
@@ -28,8 +44,16 @@ export type Account = {
   contract?: Job;
   selected?: string;
   referrals: number;
+  theme: Theme;
+  cards: Cards;
+  // Ids of bookmarked blog articles.
+  saved: string[];
 };
 export const initial: Account = {
+  name: 'Thomas Roy',
+  email: 'thomas.roy@exemple.ca',
+  phone: '514 555-0142',
+  method: wallet(),
   address: '142 Rue Saint-Denis',
   ready: false,
   credits: 25,
@@ -37,6 +61,9 @@ export const initial: Account = {
   unread: true,
   visits: [],
   referrals: 0,
+  theme: 'system',
+  cards: {},
+  saved: [],
 };
 export const stages = [
   'En route',
@@ -70,7 +97,6 @@ export function dispatch(job: Job, now: number) {
     label,
     live:
       stage < 0 ? label : stage === 0 ? 'Arrivée dans ' + eta + ' min' : label,
-    nextElapsed: boundaries[index] ?? boundaries[4],
   };
 }
 export function settle(state: Account, now: number): Account {
@@ -84,7 +110,7 @@ export function settle(state: Account, now: number): Account {
       month: 'short',
       year: 'numeric',
     }) +
-    ' · ' +
+    ', ' +
     end.getHours() +
     ' h ' +
     String(end.getMinutes()).padStart(2, '0');
